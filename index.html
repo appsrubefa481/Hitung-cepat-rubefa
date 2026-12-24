@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hitung Cepat RUBEFA</title>
 <meta name="claude:search" content="Game hitung cepat matematika 11 level untuk siswa bimbel, dengan login siswa, guru, dan superadmin. Ada latihan, ruang live berkode, papan peringkat, serta bank soal yang bisa diedit, diimpor, dan diekspor. Tampilan langit biru dan bukit hijau. Mirip kuis live kelas.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
 <style>
 :root{color-scheme:light;--ink:#17403a;--hj:#2f7d32;--hm:#a8dc7c;--or:#ff9a2e;--ku:#ffd22e;--ye:#5cb85c;--no:#e5626b;--sk:#d9f1fd;--ab:#eef6ee}
 *{box-sizing:border-box;min-width:0}
@@ -207,7 +208,8 @@ function login(p){
   ${DEMO?`<div class="card st" style="width:100%"><h3>Mode coba: pilih dasbor</h3><div class="r">${['siswa','guru','superadmin'].map(x=>`<button data-a="contoh" data-v="${x}">${peranNm[x]}</button>`).join('')}</div></div>`:''}</div>`);
   if(p)err(p);
 }
-async function masuk(u,p){const r=await api('masuk',{u,p});token=r.token;saya=r.akun;sim.set('token',token);rumah()}
+async function masuk(u,p){const r=await api('masuk',{u,p});token=r.token;saya=r.akun;sim.set('token',token);mulaiSim(r);rumah()}
+const mulaiSim=r=>{SIM=!r.awal?{}:{[r.akun.peran==='siswa'?'main':'ringkas']:{d:r.awal,t:Date.now()}}};
 function rumah(){G={};D={};if(saya.peran!=='siswa')return dasbor('ringkas');
   const l=sim.get('live');if(l&&l.akun===saya.id&&(!kodeAwal||kodeAwal===l.kode))return gabung(l.kode).catch(()=>{sim.set('live',null);dasbor('main')});
   if(kodeAwal){const k=kodeAwal;kodeAwal='';return gabung(k).catch(e=>{dasbor('main');err(e)})}
@@ -219,9 +221,15 @@ function dasbor(t,a){
   <div class="tab" role="tablist">${TAB[saya.peran].map(([k,n])=>`<button role="tab" aria-selected="${k===t}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>${E}<div id="isi1" class="st"><p>Memuat…</p></div></div>`);
   const s=sesi;return isiTab[t](h=>{if(s===sesi)$('#isi1').innerHTML=h;return s===sesi},a).catch(e=>{if(s===sesi){$('#isi1').innerHTML='';err(e)}})}
 const batang=(l,v)=>`<div class="bt"><span>${nm(l)}</span><i><u style="width:${v}%"></u></i><b>${v}%</b></div>`;
+/* halaman yang pernah dibuka langsung tampil, lalu diperbarui diam-diam bila datanya berubah */
+let SIM={};
+async function segera(k,aksi,data,gambar){const c=SIM[k];if(c)gambar(c.d);if(c&&Date.now()-c.t<8000)return;
+  const s=sesi,d=await api(aksi,data),sama=c&&JSON.stringify(c.d)===JSON.stringify(d);SIM[k]={d,t:Date.now()};
+  if(s===sesi&&!sama&&!(c&&(dlg.open||$('#kode')?.value||document.activeElement?.tagName==='SELECT')))gambar(d)}
 const isiTab={
   /* siswa */
-  async main(t,pilih){const d=D.s=await api('berandaSiswa',{level:pilih||''}),st=d.st;saya.lv=d.lv;t(`<div class="bar"><div class="bar" style="justify-content:start"><div style="width:64px;flex:none">${muka('')}</div><h1>Halo, ${esc(saya.nama.split(' ')[0])}!</h1></div><div class="koin" aria-label="Total skor">${d.skor.toLocaleString('id-ID')}${koin}</div></div>
+  async main(t,pilih){await segera('main'+(pilih&&pilih!==saya.lv?pilih:''),'berandaSiswa',{level:pilih||''},d=>this.gMain(t,d))},
+  gMain(t,d){const st=d.st;D.s=d;saya.lv=d.lv;t(`<div class="bar"><div class="bar" style="justify-content:start"><div style="width:64px;flex:none">${muka('')}</div><h1>Halo, ${esc(saya.nama.split(' ')[0])}!</h1></div><div class="koin" aria-label="Total skor">${d.skor.toLocaleString('id-ID')}${koin}</div></div>
     <form class="join" data-f="kode"><input id="kode" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Kode permainan dari guru" placeholder="Kode dari guru"><button class="y">Gabung</button></form>
     ${!st?'<div class="card"><h2>Levelmu belum ditentukan</h2><p>Minta gurumu menentukan levelmu, lalu buka halaman ini lagi.</p></div>':`<div class="bar"><h2>${nm(d.level)}</h2>${LV.indexOf(d.lv)?`<label style="width:170px"><select id="slv" aria-label="Pilih level">${LV.slice(0,LV.indexOf(d.lv)+1).map(l=>`<option value="${l}" ${l===d.level?'selected':''}>${nm(l)}</option>`).join('')}</select></label>`:''}</div>
     <div><div class="pj2"><i style="width:${st.lulus*10}%"></i></div><p>${st.lulus} dari 10 paket sudah bagus (nilai ${d.setelan.lulus} ke atas)</p></div>
@@ -232,13 +240,14 @@ const isiTab={
     t(`<div class="card st"><div class="bar"><h2>Laporan bulanan siswa</h2><button data-a="eksLap">Ekspor Excel</button></div><div class="r"><label style="flex-basis:100%">Bulan<select id="lb">${opsiBln(bulan)}</select></label><label>Kelas<select id="lk"><option value="">Semua kelas</option>${k.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label>Cari nama<input id="ln" autocomplete="off"></label></div></div>
     <div class="ak"><div>Siswa berlatih<b>${ak.length} / ${d.siswa.length}</b></div><div>Rata-rata nilai<b>${ak.length?Math.round(rata(ak.map(x=>x.x.rata))):'-'}</b></div><div>Paket bagus<b>${ak.reduce((s,x)=>s+x.x.paket,0)}</b></div></div><div class="card"><ul class="ls" id="ll"></ul></div>`)&&lapList()},
   async lapSiswa(t,p){const staf=saya.peran!=='siswa',d=D.ls=await api('laporanSiswa',p);D.bln=p.bulan;t(`<div><button data-a="tab" data-v="${staf?'laporan':'riwayat'}">Kembali</button></div>`+lapHTML(d,staf))},
-  async riwayat(t){t('<button class="y" data-a="bukaLap">Laporan bulanan</button>'+raporHTML(await api('berandaSiswa'),true))},
+  async riwayat(t){await segera('main','berandaSiswa',{},d=>t('<button class="y" data-a="bukaLap">Laporan bulanan</button>'+raporHTML(d,true)))},
   async rapor(t,id){const d=await api('rapor',{id});t(`<div class="bar"><button data-a="tab" data-v="siswa">Kembali</button><h2 style="text-align:right">${esc(d.nama)}<br><span class="mut">${d.kelas?esc(d.kelas)+', ':''}${d.lv?nm(d.lv):'level belum ditentukan'}</span></h2></div>`+raporHTML(d,false))},
   /* semua */
   async profil(t){t(`<div class="dua"><div class="card st"><h2>${esc(saya.nama)}</h2><p>Username: <b>${esc(saya.u)}</b><br>Peran: ${peranNm[saya.peran]}${saya.kelas?'<br>Kelas: '+esc(saya.kelas):''}${saya.lv?'<br>Level: '+pn(saya.lv):''}</p><button data-a="logout">Keluar dari akun</button></div>
     <form class="card st" data-f="sandi"><h2>Ganti password</h2><label>Password lama<input id="pl" type="password" autocomplete="current-password"></label><label>Password baru, minimal 6 karakter<input id="pb" type="password" autocomplete="new-password"></label><button class="h">Simpan password</button></form></div>`)},
   /* guru dan superadmin */
-  async ringkas(t){const d=await api('ringkasan'),n=LV.reduce((a,l)=>a+(d.jumlah[l]||0),0),ks=LV.filter(l=>(d.jumlah[l]||0)<100),ada=LV.filter(l=>d.level[l]);
+  async ringkas(t){await segera('ringkas','ringkasan',{},d=>this.gRingkas(t,d))},
+  gRingkas(t,d){const n=LV.reduce((a,l)=>a+(d.jumlah[l]||0),0),ks=LV.filter(l=>(d.jumlah[l]||0)<100),ada=LV.filter(l=>d.level[l]);
     t(`<div class="ak"><div>Siswa<b>${d.siswa}</b></div>${saya.peran==='superadmin'?`<div>Guru<b>${d.guru}</b></div>`:''}<div>Soal tersimpan<b>${n}</b></div><div>Dikerjakan hari ini<b>${d.hariIni}</b></div><div>Siswa aktif 7 hari<b>${d.aktif}</b></div></div>
     ${d.siap?`<div class="card bar"><p><b>${d.siap} siswa</b> lulus ujian dan menunggu naik level.</p><button class="y" data-a="tab" data-v="siswa">Lihat</button></div>`:''}${ks.length?`<p class="err">Belum genap 100 soal: ${ks.map(l=>`${nm(l)} (${d.jumlah[l]||0})`).join(', ')}. Ujian level butuh 10 paket terisi.</p>`:''}${d.ujian.length?`<p class="err">Soal ujian masih kurang: ${d.ujian.map(nm).join(', ')}.</p>`:''}
     <div class="dua"><div class="card st"><h2>Jawaban benar per level</h2><p class="mut">7 hari terakhir</p>${ada.length?ada.map(l=>batang(l,Math.round(d.level[l].b/(d.level[l].n||1)*100))).join(''):'<p>Belum ada pengerjaan pekan ini.</p>'}</div>
@@ -420,12 +429,14 @@ function tampilSandi(b){D.baru=b;buka(`<div class="st"><h2>${b.length>1?b.length
 const salin=async(t,b)=>{try{await navigator.clipboard.writeText(t);b.textContent='Tersalin'}catch(e){err('Tidak bisa menyalin otomatis. Blok teksnya lalu salin manual.')}};
 
 /* ---------- permainan ---------- */
+const ambilSoal=(level,paket)=>api(paket?'mulaiPaket':'mulaiUjian',{level,paket});
 function siap(k){const d=D.s,st=d.st,p=st.paket[k-1],info=(h,x)=>buka(`<div class="st"><h2>${h}</h2><p>${x}</p><button class="y" data-a="tutup">Oke</button></div>`);
   if(k&&!p.n)return info('Paket '+k,'Paket ini belum diisi soal oleh guru.');
   if(!k){if(st.lulusUjian)return info('Sudah lulus','Kamu sudah lulus ujian level ini dengan nilai '+st.ujian+'.');
     if(d.level!==d.lv)return info('Ujian Level','Ujian hanya untuk levelmu sekarang, yaitu '+nm(d.lv)+'.');
     if(!st.siapUjian){const x=st.paket.map((p,i)=>p.lulus?0:i+1).filter(Boolean);return info('Ujian masih terkunci',x.length?`Capai nilai ${d.setelan.lulus} ke atas di semua paket. Yang belum: paket ${x.join(', ')}.`:st.nUji?'Masih ada paket yang belum diisi soal oleh guru.':'Semua paketmu sudah bagus! Soal ujiannya belum diisi oleh guru.')}}
-  buka(`<form class="st" data-f="latih" data-k="${k}"><h2>${k?`${nm(d.level)}, Paket ${k}`:'Ujian '+nm(d.level)}</h2><p>${k?p.n:st.nUji} soal. Soal maju terus dan tidak bisa kembali. Ketik jawabannya, lalu tekan Jawab. Hasil dan reviewnya muncul setelah semua soal dijawab.</p>${k?'':`<p>Nilai lulus ${d.setelan.ujian}.</p>`}<p class="err" role="alert"></p><div class="r"><button type="button" data-a="tutup">Batal</button><button class="y">Mulai</button></div></form>`)}
+  /* soal diambil saat kotak ini terbuka, jadi tombol Mulai terasa langsung */
+  D.siapkan=ambilSoal(d.level,k);D.siapkan.catch(()=>{D.siapkan=null});buka(`<form class="st" data-f="latih" data-k="${k}"><h2>${k?`${nm(d.level)}, Paket ${k}`:'Ujian '+nm(d.level)}</h2><p>${k?p.n:st.nUji} soal. Soal maju terus dan tidak bisa kembali. Ketik jawabannya, lalu tekan Jawab. Hasil dan reviewnya muncul setelah semua soal dijawab.</p>${k?'':`<p>Nilai lulus ${d.setelan.ujian}.</p>`}<p class="err" role="alert"></p><div class="r"><button type="button" data-a="tutup">Batal</button><button class="y">Mulai</button></div></form>`)}
 function mulaiMain(o){tutup();G={...G,...o,jawab:o.jawab||[]};G.no=G.jawab.length;G.no<G.soal.length?tanya():usai()}
 const judul=()=>G.live?nm(G.level):G.paket?`${nm(G.level)}, Paket ${G.paket}`:'Ujian '+nm(G.level);
 const baca=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/×/g,' kali ').replace(/÷|:/g,' bagi ').replace(/\+/g,' tambah ').replace(/[−-]/g,' kurang '));u.lang='id-ID';u.rate=.95;iring.pelan(true);u.onend=u.onerror=()=>iring.pelan(false);speechSynthesis.speak(u)}catch(e){}};
@@ -465,7 +476,7 @@ async function hasilLatih(){show(`<div class="w s st"><h1>Selesai!</h1><p id="tg
   for(let i=0;i<4&&!r;i++){try{r=await api('selesai',d)}catch(e){if(s!==sesi)return;err(e);if(/kedaluwarsa/.test(e.message))break;await new Promise(o=>setTimeout(o,1200*(i+1)))}}
   if(s!==sesi)return;
   if(!r){$('#tg').textContent='Hasil belum terkirim.';$('#ulang').innerHTML='<div class="r"><button class="y" data-a="kirim">Kirim ulang hasil</button><button data-a="keluarMain">Kembali</button></div>';return}
-  const k=G.paket,st=r.st,lj=st.paket.findIndex((p,i)=>p.n&&!p.lulus&&i+1!==k)+1,kini=G.level===saya.lv;r.lulus?laguBagus():laguKurang();D.s={...D.s,level:G.level,st};
+  const k=G.paket,st=r.st,lj=st.paket.findIndex((p,i)=>p.n&&!p.lulus&&i+1!==k)+1,kini=G.level===saya.lv;r.lulus?laguBagus():laguKurang();D.s={...D.s,level:G.level,st};{const c=SIM['main'+(kini?'':G.level)];if(c)c.d={...c.d,st},c.t=0}
   show(`<div class="w s st"><p>${judul()}</p><div class="bar" style="justify-content:start">${maskot('kc')}<div><h1>${r.lulus?(k?'Hasilmu bagus!':'Kamu lulus!'):'Ayo coba lagi'}</h1><p>${r.lulus?(k?(st.siapUjian&&kini&&!st.lulusUjian?'Semua paket sudah bagus. Kamu boleh ikut ujian level.':st.lulus+' dari 10 paket sudah bagus.'):G.level==='10'?'Semua level sudah tuntas!':'Gurumu akan menaikkan levelmu.'):`Butuh nilai ${r.batas} ke atas.`}</p></div></div>${stars(r.bt).replace('bts','bts gd')}${kartuHasil(r.benar,r.jumlah,r.ms)}
   <div class="r">${k&&r.lulus&&st.siapUjian&&kini&&!st.lulusUjian?'<button class="y" data-a="ujian">Ikut ujian level</button>':''}${r.lulus?'':`<button class="y" data-a="${k?'paket':'ujian'}" data-v="${k}">Ulangi</button>`}${k&&r.lulus&&lj?`<button class="y" data-a="paket" data-v="${lj}">Lanjut Paket ${lj}</button>`:''}<button data-a="keluarMain">Semua paket</button></div>${reviewHTML(r.review)}</div>`)}
 
@@ -499,7 +510,7 @@ const klik={bukaLap:v=>dasbor('lapSiswa',{id:v,bulan:D.bln||blnIni()}),
   lapPdf:(v,b)=>sibuk(b,async()=>simpanFile(await pdfDari(await lembarLaporan(D.ls)),namaLap(D.ls)+'.pdf')),lapGbr:(v,b)=>sibuk(b,async()=>simpanFile(await blobK(await lembarLaporan(D.ls),'image/png'),namaLap(D.ls)+'.png')),
   eksLap:(v,b)=>sibuk(b,async()=>{await muatXLSX();const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,lembar([['Nama','Kelas','Level','Hari berlatih','Pengerjaan','Soal dijawab','Benar','Rata-rata nilai','Rata-rata bulan lalu','Paket bagus','Nilai ujian'],...D.lap.map(a=>[a.nama,a.kelas,a.lv?pn(a.lv):'',a.x.hari,a.x.n,a.x.soal,a.x.benar,a.x.n?a.x.rata:'',a.lalu??'',a.x.paket,a.x.ujian??''])],[26,14,10,14,12,14,10,16,20,13,12]),'Laporan');await unduh(wb,`Laporan Siswa ${nb(D.bln)}.xlsx`)}),
   titik(v){$('#gt').innerHTML=titik(D.g[v]);document.querySelectorAll('.gr button').forEach((b,i)=>b.classList.toggle('pl',i==v))},rapor:v=>dasbor('rapor',v),musik(v,b){suara=!suara;sim.set('suara',suara);suara?iring.mulai():iring.henti();b.innerHTML=ikonMusik();b.setAttribute('aria-pressed',suara)},rumah,tutup,tombol,jeda,lanjut,tab:v=>dasbor(v),level:()=>siap(),paket:v=>siap(+v),ujian:()=>siap(0),fLevel:v=>formLevel(v),
-  contoh:(v,b)=>sibuk(b,()=>masuk(v,'coba123')),logout(){token='';saya=null;sim.set('token','');sim.set('live',null);login()},
+  contoh:(v,b)=>sibuk(b,()=>masuk(v,'coba123')),logout(){token='';saya=null;SIM={};sim.set('token','');sim.set('live',null);login()},
   ya:(v,b)=>sibuk(b,()=>D.ya()),suara:()=>baca(G.soal[G.no].s),pilih:v=>jawab(G.opsi[v]),kirim:()=>G.live?kirimLive():hasilLatih(),
   keluarMain(){const l=G.live?'':G.level;sim.set('live',null);G={};dasbor('main',l)},
   edit:v=>formSoal(v),hapus1:v=>hapus([v]),hapusP:()=>hapus([...D.cek]),lagi(){D.batas+=50;daftar()},
@@ -522,7 +533,7 @@ const V=s=>$(s).value;
 const kirim={
   masuk:b=>sibuk(b,()=>masuk(V('#u'),V('#p'))),
   kode:b=>{const k=V('#kode').replace(/\D/g,'');k.length===6?sibuk(b,()=>gabung(k)):err('Kode terdiri dari 6 angka.')},
-  latih:(b,f)=>sibuk(b,async()=>{const level=D.s.level,paket=+f.dataset.k;const d=await api(paket?'mulaiPaket':'mulaiUjian',{level,paket});G={};mulaiMain({level,paket,sesi:d.sesi,soal:d.soal})}),
+  latih:(b,f)=>sibuk(b,async()=>{const level=D.s.level,paket=+f.dataset.k;const d=await (D.siapkan||ambilSoal(level,paket));D.siapkan=null;G={};mulaiMain({level,paket,sesi:d.sesi,soal:d.soal})}),
   level:b=>sibuk(b,async()=>{await api('aturLevel',{id:D.id,lv:V('#gl')});dasbor('siswa')}),
   aturan:b=>sibuk(b,async()=>{await api('simpanSetelan',{lulus:+V('#r1'),ujian:+V('#r2'),nUjian:+V('#r3')});$('#rok').hidden=false}),
   ketik(){const v=V('#jw').trim();if(v)jawab(v)},
@@ -547,7 +558,7 @@ addEventListener('keydown',e=>{if(!$('#isi')||e.ctrlKey||e.metaKey||dlg.open)ret
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 /* ---------- mulai ---------- */
 const awal=async k=>{kodeAwal=String(k||'').replace(/\D/g,'').slice(0,6);if(kodeAwal.length!==6)kodeAwal='';
-  if(!token)return login();try{saya=(await api('saya')).akun}catch(e){return login(token?e:'')}rumah()};
+  if(!token)return login();try{const r=await api('saya');saya=r.akun;mulaiSim(r)}catch(e){return login(token?e:'')}rumah()};
 if(GAS&&google.script.url)google.script.url.getLocation(x=>awal(x.parameter.kode));else awal(new URLSearchParams(location.search).get('kode'));
 }
 </script>
