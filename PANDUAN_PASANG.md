@@ -34,7 +34,7 @@ Bahan: `Code.gs`, `Index.html`, `Gambar.html`, `Template_Soal_Hitung_Cepat_RUBEF
 
 ## Tahap 4. Isi soal
 
-Template berisi 200 baris per level, dan kolom Paket sudah terisi. Timpa soal contohnya.
+Template berisi 1.000 baris per level (50 paket), dan kolom Paket sudah terisi. Timpa soal contohnya.
 
 1. Menu **Bank soal > Impor Excel**, lalu pilih template yang sudah diisi.
 2. Pilih mengganti soal lama atau menambahkan, lalu simpan.
@@ -60,15 +60,15 @@ Template berisi 200 baris per level, dan kolom Paket sudah terisi. Timpa soal co
 
 ## Alur belajar siswa
 
-**Kode masuk:** guru membuat kode di menu **Kode masuk** dan membagikannya. Siswa memasukkan kode itu sekali, lalu bisa mengerjakan paket dan ujian sampai kodenya habis masa berlaku atau ditutup. Kewajiban ini bisa dimatikan superadmin di menu **Aturan**.
+**Kode masuk:** awalnya mati, jadi siswa langsung bisa mengerjakan. Kalau ingin diwajibkan, superadmin mencentangnya di menu **Aturan**. Setelah itu menu **Kode masuk** muncul untuk guru.
 
 1. Guru atau superadmin menentukan level siswa di menu **Siswa > Atur level**.
-2. Setiap level berisi 200 soal: 10 paket, tiap paket 20 soal yang dibagi menjadi bagian A (10 soal) dan B (10 soal).
+2. Setiap level berisi 1.000 soal: 50 paket, tiap paket 20 soal yang dibagi menjadi bagian A (10 soal) dan B (10 soal).
 3. Soal maju terus. Tidak ada tanda benar atau salah selama mengerjakan. Jawaban angka diketik. Setelah soal terakhir, muncul jumlah benar dan salah, bintang, dan review semua soal beserta jawaban yang benar.
 4. Paket dianggap bagus jika nilainya 80 ke atas. Paket boleh diulang, yang dipakai nilai terbaik.
    Bintang tiap bagian (A atau B): benar semua = 5, salah 1-2 = 4, salah 3-4 = 3, salah 5-6 = 2, salah 7-9 = 1.
    Paket dikerjakan berurutan, mulai dari Paket 1. Urutannya 1A, 1B, 2A, 2B, dan seterusnya. Bagian berikutnya terbuka setelah bagian sebelumnya bagus.
-5. Setelah 10 paket bagus, **Ujian Level** terbuka: 20 soal acak dari bank soal ujian, yang terpisah dari soal paket. Nilai lulusnya 80.
+5. Setelah 50 paket tuntas (jumlahnya bisa diubah di menu **Aturan**), **Ujian Level** terbuka: 20 soal acak dari bank soal ujian, yang terpisah dari soal paket. Nilai lulusnya 80.
 6. Siswa yang lulus muncul di menu **Siswa** dengan tombol **Naikkan level**.
 
 **Diagram dan analisis nilai:** siswa melihatnya di menu **Nilai saya**. Guru dan superadmin membukanya lewat **Siswa > Rapor**. Analisis per jenis hitungan mulai terisi dari soal yang dikerjakan setelah versi ini dipasang.
@@ -101,4 +101,8 @@ Superadmin: **Akun > Kelola > Hapus siswa dan datanya**. Akun, nilai, rapor, pro
 
 ## Mengecek versi server
 
-Buka alamat web app dengan tambahan `?cek=1` di belakang `/exec`. Jika muncul tulisan **Versi 9: paket A dan B, hapus data siswa**, server sudah memakai kode terbaru. Jika yang muncul halaman login, kode lama masih terpasang: ulangi Deploy > Manage deployments > Edit > New version > Deploy.
+Buka alamat web app dengan tambahan `?cek=1` di belakang `/exec`. Jika muncul tulisan **Versi 10: 50 paket per level, kode masuk mati**, server sudah memakai kode terbaru. Jika yang muncul halaman login, kode lama masih terpasang: ulangi Deploy > Manage deployments > Edit > New version > Deploy.
+
+## Mengubah soal langsung di Google Sheets
+
+Cara termudah tetap lewat menu **Bank soal**. Jika Anda mengubah sheet SOAL secara langsung, jalankan `setup` sekali supaya perubahannya langsung terbaca (tanpa itu bisa sampai 6 jam).
