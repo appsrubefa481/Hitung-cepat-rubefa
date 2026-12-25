@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Hitung Cepat RUBEFA",
+  "short_name": "Hitung Cepat",
+  "description": "Latihan hitung cepat 11 level dari Rumah Belajar Fatihah.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a7defa",
+  "theme_color": "#2f7d32",
+  "categories": ["education"],
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

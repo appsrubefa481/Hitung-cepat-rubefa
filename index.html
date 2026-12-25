@@ -88,6 +88,16 @@ ol.pp{list-style:none;margin:0;padding:0;display:grid;gap:8px}.pp li{position:re
 .kode{font:700 clamp(56px,17vw,104px)/1 Fredoka,sans-serif;letter-spacing:.03em}
 .big{font:700 58px/1 Fredoka,sans-serif}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f7d32">
+<link rel="icon" type="image/png" href="ikon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hitung Cepat">
+<script>
+window.RHC_PWA = 'serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost';
+if (window.RHC_PWA) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+</script>
 </head>
 <body>
 <svg id="bg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path fill="#a6def9" d="M0 0h800v1000H0z"/><g fill="#d3f0fd"><path d="M90 170a40 40 0 0 1 72-24 34 34 0 0 1 56 24 24 24 0 0 1 0 48H86a24 24 0 0 1 4-48z"/><path d="M560 90a46 46 0 0 1 84-20 38 38 0 0 1 60 26 26 26 0 0 1-2 50H558a28 28 0 0 1 2-56z"/><path d="M400 300a30 30 0 0 1 54-16 26 26 0 0 1 42 18 18 18 0 0 1 0 36h-98a19 19 0 0 1 2-38z"/></g><path fill="#7cc95a" d="M0 430q60-60 120-10 50-70 120-10 60-50 110 10 60-70 130-10 60-60 120 0 50-50 110 0 50-30 90 10v580H0z"/><path fill="#8fd05c" d="M0 520q200-90 420-20t380-30v530H0z"/><path fill="#9bd968" d="M0 700q260-80 800 30v270H0z"/></svg>
@@ -253,7 +263,7 @@ const koin='<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" 
 function login(p){
   show(`<div class="w s st" style="justify-items:center;padding-top:3vh">${logo()}<h1>Hitung Cepat</h1><div class="sbt">${maskot()}</div>
   <form class="card st" style="width:100%" data-f="masuk"><label>Username<input id="u" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>Password<input id="p" type="password" autocomplete="current-password"></label>
-  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p><p style="text-align:center;font-size:14px;margin:0"><b>Versi 11.1</b> (50 hal per level)</p></form>
+  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p><p style="text-align:center;font-size:14px;margin:0"><b>Versi 11.2</b> (50 hal per level)</p></form>${tmbPasang()}
   ${DEMO?`<div class="card st" style="width:100%"><h3>Mode coba: pilih dasbor</h3><div class="r">${['siswa','guru','superadmin'].map(x=>`<button data-a="contoh" data-v="${x}">${peranNm[x]}</button>`).join('')}</div></div>`:''}</div>`);
   if(p)err(p);
 }
@@ -299,7 +309,7 @@ const isiTab={
   async riwayat(t){await segera('main','berandaSiswa',{},d=>t('<button class="y" data-a="bukaLap">Laporan bulanan</button>'+raporHTML(d,true)))},
   async rapor(t,id){const d=await api('rapor',{id});t(`<div class="bar"><button data-a="tab" data-v="siswa">Kembali</button><h2 style="text-align:right">${esc(d.nama)}<br><span class="mut">${d.kelas?esc(d.kelas)+', ':''}${d.lv?nm(d.lv):'level belum ditentukan'}</span></h2></div>`+raporHTML(d,false))},
   /* semua */
-  async profil(t){t(`<div class="dua"><div class="card st"><h2>${esc(saya.nama)}</h2><p>Username: <b>${esc(saya.u)}</b><br>Peran: ${peranNm[saya.peran]}${saya.kelas?'<br>Kelas: '+esc(saya.kelas):''}${saya.lv?'<br>Level: '+pn(saya.lv):''}</p><button data-a="logout">Keluar dari akun</button></div>
+  async profil(t){t(`<div class="dua"><div class="card st"><h2>${esc(saya.nama)}</h2><p>Username: <b>${esc(saya.u)}</b><br>Peran: ${peranNm[saya.peran]}${saya.kelas?'<br>Kelas: '+esc(saya.kelas):''}${saya.lv?'<br>Level: '+pn(saya.lv):''}</p>${tmbPasang()}<button data-a="logout">Keluar dari akun</button></div>
     <form class="card st" data-f="sandi"><h2>Ganti password</h2><label>Password lama<input id="pl" type="password" autocomplete="current-password"></label><label>Password baru, minimal 6 karakter<input id="pb" type="password" autocomplete="new-password"></label><button class="h">Simpan password</button></form></div>`)},
   /* guru dan superadmin */
   async ringkas(t){await segera('ringkas','ringkasan',{},d=>this.gRingkas(t,d))},
@@ -567,7 +577,7 @@ function gambar(d){if(d.status==='main')Musik.ganti('lomba');else if(d.status===
   $('#pp').innerHTML=d.status==='lobi'?`<div class="nm">${d.papan.map(p=>`<span>${esc(p.nama)}</span>`).join('')}</div>`:papanHTML(d.papan,G.ruang.jumlah);if(d.status!=='lobi')$('#mul').innerHTML='';if(d.status==='selesai')sim.set('ruang',null)}
 
 /* ---------- peristiwa ---------- */
-const klik={bukaLap:v=>dasbor('lapSiswa',{id:v,bulan:D.bln||blnIni()}),
+const klik={pasang,cobaLagi:(v,b)=>sibuk(b,()=>awal(kodeAwal)),bukaLap:v=>dasbor('lapSiswa',{id:v,bulan:D.bln||blnIni()}),
   lapPdf:(v,b)=>sibuk(b,async()=>simpanFile(await pdfDari(await lembarLaporan(D.ls)),namaLap(D.ls)+'.pdf')),lapGbr:(v,b)=>sibuk(b,async()=>simpanFile(await blobK(await lembarLaporan(D.ls),'image/png'),namaLap(D.ls)+'.png')),
   eksLap:(v,b)=>sibuk(b,async()=>{await muatXLSX();const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,lembar([['Nama','Kelas','Level','Hari berlatih','Pengerjaan','Soal dijawab','Benar','Rata-rata nilai','Rata-rata bulan lalu','Bagian halaman bagus','Nilai ujian'],...D.lap.map(a=>[a.nama,a.kelas,a.lv?pn(a.lv):'',a.x.hari,a.x.n,a.x.soal,a.x.benar,a.x.n?a.x.rata:'',a.lalu??'',a.x.paket,a.x.ujian??''])],[26,14,10,14,12,14,10,16,20,13,12]),'Laporan');await unduh(wb,`Laporan Siswa ${nb(D.bln)}.xlsx`)}),
   titik(v){$('#gt').innerHTML=titik(D.g[v]);document.querySelectorAll('.gr button').forEach((b,i)=>b.classList.toggle('pl',i==v))},rapor:v=>dasbor('rapor',v),musik(v,b){Musik.tombol();b.innerHTML=ikonMusik();b.setAttribute('aria-pressed',suara)},rumah,tutup,tombol,jeda,lanjut,tab:v=>dasbor(v),level:()=>siap(),paket:v=>siap(+v),ujian:()=>siap(0),fLevel:v=>formLevel(v),
@@ -620,10 +630,22 @@ for(const el of[app,dlg]){
 dlg.addEventListener('close',()=>{if(G.lewat!=null&&!G.live&&$('#q'))lanjut()});
 addEventListener('keydown',e=>{if(!$('#isi')||e.ctrlKey||e.metaKey||dlg.open)return;const k=e.key,m=/^\d$/.test(k)?k:{Enter:'OK',Backspace:'hapus','-':'−',',':',','.':','}[k];if(m){e.preventDefault();tombol(m)}});
 
-document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+/* ---------- pasang sebagai aplikasi (hanya di alamat hitungcepat) ---------- */
+let tawaran=null;
+const terpasang=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const tmbPasang=()=>window.RHC_PWA&&top===self&&!terpasang()?'<button type="button" data-a="pasang" class="pasang" style="width:100%">Pasang aplikasi</button>':'';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();tawaran=e});
+addEventListener('appinstalled',()=>{tawaran=null;tutup();document.querySelectorAll('.pasang').forEach(b=>b.remove())});
+async function pasang(){
+  if(tawaran){const t=tawaran;tawaran=null;t.prompt();return}
+  const u=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1),hp=/Android/.test(u);
+  buka(`<div class="st"><h2>Pasang aplikasi</h2><ol style="margin:0;padding-left:22px;display:grid;gap:8px">${(ios?['Buka halaman ini di <b>Safari</b>.','Tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas).','Pilih <b>Tambah ke Layar Utama</b>, lalu tekan <b>Tambah</b>.']:hp?['Buka halaman ini di <b>Chrome</b>.','Tekan tombol <b>titik tiga</b> di kanan atas.','Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>, lalu ikuti petunjuknya.']:['Buka halaman ini di <b>Chrome</b> atau <b>Edge</b>.','Tekan ikon <b>Instal</b> di ujung kanan kotak alamat, lalu pilih <b>Instal</b>.']).map(x=>`<li>${x}</li>`).join('')}</ol><p class="mut">Kalau pilihannya tidak ada, mungkin aplikasinya sudah terpasang.</p><button class="y" data-a="tutup">Oke</button></div>`)}
+/* tidak ada internet saat dibuka: jangan suruh masuk ulang, cukup coba lagi */
+function luring(){show(`<div class="w s st" style="justify-items:center;padding-top:8vh">${logo()}${maskot()}<div class="card st" style="width:100%"><h2>Belum terhubung</h2><p>Hitung Cepat perlu internet untuk mengambil soal dan menyimpan nilai. Periksa internet, lalu coba lagi.</p><button class="y" data-a="cobaLagi">Coba lagi</button></div></div>`);
+  const s=sesi;addEventListener('online',()=>{if(s===sesi)awal(kodeAwal)},{once:true})}
 /* ---------- mulai ---------- */
 const awal=async k=>{kodeAwal=String(k||'').replace(/\D/g,'').slice(0,6);if(kodeAwal.length!==6)kodeAwal='';
-  if(!token)return login();try{const r=await api('saya');saya=r.akun;mulaiSim(r)}catch(e){return login(token?e:'')}rumah()};
+  if(!token)return login();try{const r=await api('saya');saya=r.akun;mulaiSim(r)}catch(e){return !token?login():/terhubung/.test(e.message)?luring():login(e)}rumah()};
 if(GAS&&google.script.url)google.script.url.getLocation(x=>awal(x.parameter.kode));else awal(new URLSearchParams(location.search).get('kode'));
 }
 </script>
