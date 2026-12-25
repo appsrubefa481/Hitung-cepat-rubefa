@@ -209,7 +209,7 @@ const koin='<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" 
 function login(p){
   show(`<div class="w s st" style="justify-items:center;padding-top:3vh">${logo()}<h1>Hitung Cepat</h1><div class="sbt">${maskot()}</div>
   <form class="card st" style="width:100%" data-f="masuk"><label>Username<input id="u" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>Password<input id="p" type="password" autocomplete="current-password"></label>
-  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p></form>
+  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p><p style="text-align:center;font-size:14px;margin:0"><b>Versi 9.1</b> (Paket A dan B)</p></form>
   ${DEMO?`<div class="card st" style="width:100%"><h3>Mode coba: pilih dasbor</h3><div class="r">${['siswa','guru','superadmin'].map(x=>`<button data-a="contoh" data-v="${x}">${peranNm[x]}</button>`).join('')}</div></div>`:''}</div>`);
   if(p)err(p);
 }
