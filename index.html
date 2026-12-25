@@ -169,26 +169,69 @@ async function api(aksi,data={}){
 
 /* ---------- alat ---------- */
 let G={},D={},tick=0,poll=0,sesi=0,kodeAwal='';
-/* ---------- musik: dibuat langsung oleh browser, tanpa file audio ---------- */
-let ac,suara=sim.get('suara')!==false;
-function siapAudio(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume()}catch(e){}return ac}
-function bunyi(m,t,d,v,jenis,ke){const o=ac.createOscillator(),g=ac.createGain();o.type=jenis;o.frequency.value=440*2**((m-69)/12);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ke||ac.destination);o.start(t);o.stop(t+d+.03)}
+/* ---------- musik: dibuat langsung oleh browser, tanpa file audio ----------
+   Tiap keadaan punya lagu sendiri. Angka = nada MIDI, 0 = diam. Satu birama = 8 ketukan kecil. */
+let ac,induk,gema,derau,suara=sim.get('suara')!==false;
+function rakit(){const k=ac.createDynamicsCompressor();k.threshold.value=-14;k.ratio.value=5;k.connect(ac.destination);induk=ac.createGain();induk.gain.value=2;induk.connect(k);
+  gema=ac.createDelay(1);gema.delayTime.value=.31;const b=ac.createGain(),l=ac.createBiquadFilter();b.gain.value=.26;l.type='lowpass';l.frequency.value=2200;gema.connect(l);l.connect(b);b.connect(gema);b.connect(induk);
+  derau=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=derau.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+function siapAudio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();rakit()}if(ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{})}catch(e){}return ac&&induk}
+const hz=m=>440*2**((m-69)/12);
+function bunyi(m,t,d,v,jenis,ke,awal){const o=ac.createOscillator(),g=ac.createGain();o.type=jenis;o.frequency.value=hz(m);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+(awal||.012));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ke||induk);o.start(t);o.stop(t+d+.03)}
+/* alat musik */
+const alat={
+  kayu(m,t,v,k){bunyi(m,t,.5,v,'sine',k,.004);bunyi(m+24,t,.09,v*.35,'sine',k,.003)},
+  lonceng(m,t,v,k){bunyi(m,t,1.3,v,'sine',k,.005);bunyi(m+19,t,.6,v*.3,'sine',k,.004)},
+  alas(a,t,d,v,k){a.forEach(m=>bunyi(m,t,d*1.12,v,'triangle',k,d*.3))},
+  bas(m,t,d,v,k){bunyi(m,t,d,v,'triangle',k,.01);bunyi(m,t,d,v*.7,'sine',k,.01)},
+  gendang(t,v,k){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(46,t+.11);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g);g.connect(k);o.start(t);o.stop(t+.25)},
+  desis(t,d,v,f,k){const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=derau;q.type=f>4000?'highpass':'bandpass';q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(q);q.connect(g);g.connect(k);s.start(t);s.stop(t+d+.02)}};
+const AK={C:[48,60,64,67],G:[43,59,62,67],Am:[45,60,64,69],F:[41,60,65,69],Em:[40,59,64,67],Dm:[38,57,62,65],Bb:[46,58,62,65],E:[40,56,59,64],D:[38,57,62,66]};
+/* k = ketukan kecil ke-0..7, b = birama, a = [bas, tiga nada akor], z = lama satu ketukan kecil */
+const LAGU={
+  /* beranda: santai dan ramah */
+  beranda:{tempo:86,keras:.5,akor:'F C Dm Bb F C Bb C',isi(k,b,a,t,z,o){const p=[1,2,3,2,1,3,2,3][k];alat.kayu(a[p]+(k===5?12:0),t,.075,o);if(!k){alat.alas(a.slice(1),t,z*8,.028,o);alat.bas(a[0],t,z*3,.12,o)}if(k===5)alat.bas(a[0]+7,t,z*2,.07,o);
+      const L=[81,0,0,0,79,0,0,0, 76,0,0,0,0,0,0,0, 77,0,0,0,81,0,0,0, 74,0,0,0,0,0,0,0, 81,0,0,0,84,0,0,0, 79,0,0,0,76,0,0,0, 77,0,0,0,74,0,0,0, 76,0,0,0,0,0,0,0][(b%8)*8+k];if(L&&b%16>7)alat.lonceng(L,t,.06,o)}},
+  /* mengerjakan Hal: riang, tetapi tidak mengganggu berhitung */
+  latihan:{tempo:104,keras:.5,akor:'C G Am F C G F G Am Em F C Am Em F G',isi(k,b,a,t,z,o){
+      const L=[76,0,79,0,76,0,72,74, 74,0,71,0,67,0,0,0, 72,0,76,0,72,0,69,71, 69,0,72,0,77,0,76,0, 79,0,76,0,72,0,76,0, 74,0,79,0,74,0,71,0, 72,0,69,0,72,0,74,0, 71,0,74,0,67,0,0,0, 76,0,0,72,0,0,69,0, 71,0,0,67,0,0,64,0, 69,0,0,72,0,0,77,0, 76,0,0,72,0,0,0,0, 76,0,0,72,0,0,81,0, 79,0,0,76,0,0,71,0, 72,0,69,0,72,0,77,0, 79,0,0,0,74,0,0,0][(b%16)*8+k];
+      if(L)alat.kayu(L,t,.13,o);if(k===0)alat.bas(a[0],t,z*2.5,.15,o);if(k===4)alat.bas(a[0]+7,t,z*2,.1,o);if(k%4===2)a.slice(1).forEach(m=>alat.kayu(m,t,.035,o));if(k%2)alat.desis(t,.035,.022,7500,o);if(!k&&b%16>7)alat.alas(a.slice(1),t,z*8,.022,o)}},
+  /* ujian level: tenang, fokus, sedikit tegang */
+  ujian:{tempo:92,keras:.52,akor:'Am F C G Am F Dm E',isi(k,b,a,t,z,o){alat.kayu([a[1],a[3],a[2],a[3],a[1],a[3],a[2],a[3]][k]-(k%4?0:12),t,k%4?.05:.085,o);if(!k){alat.alas(a.slice(1).map(m=>m-12),t,z*8,.045,o);alat.bas(a[0],t,z*6,.14,o)}
+      if(k===0||k===1)alat.gendang(t,k?.12:.2,o);if(k===4&&b%2)alat.lonceng(a[3]+12,t,.05,o)}},
+  /* menunggu lomba dimulai */
+  lobi:{tempo:112,keras:.5,akor:'G Em C D',isi(k,b,a,t,z,o){if(k%4===0)alat.bas(a[0]+(k?12:0),t,z*1.5,.15,o);if(k===3||k===6)alat.bas(a[0]+7,t,z,.09,o);if([0,3,6].includes(k))a.slice(1).forEach(m=>alat.kayu(m,t,.055,o));if(k===2||k===6)alat.desis(t,.09,.09,1800,o);if(b%4>1&&k%2===0)alat.kayu(a[1+k/2%3]+12,t,.07,o);if(k%2)alat.desis(t,.03,.025,7500,o)}},
+  /* lomba berlangsung: cepat dan bersemangat */
+  lomba:{tempo:138,keras:.5,akor:'Em C G D Em C D D',isi(k,b,a,t,z,o){const L=[76,0,76,79,0,76,0,74, 72,0,72,76,0,79,0,0, 74,0,74,79,0,83,0,81, 78,0,74,0,69,0,0,0, 76,0,76,79,0,83,0,81, 79,0,76,0,72,0,76,0, 78,0,78,81,0,78,0,74, 74,76,78,79,81,0,78,0][(b%8)*8+k];
+      if(L)alat.kayu(L,t,.12,o);alat.bas(a[0]+(k%2?12:0),t,z*.9,k%2?.08:.13,o);if(k%2===0)alat.gendang(t,k%4?.13:.24,o);else alat.desis(t,.035,.035,7500,o);if(k===2||k===6)alat.desis(t,.1,.1,1800,o)}}};
+const Musik={jam:0,bus:null,kini:null,
+  ganti(n){n=n||null;if(n===this.kini&&(this.jam||!n))return;this.kini=n;this.henti();if(n)this.mulai()},
+  mulai(){const s=LAGU[this.kini];if(this.jam||!s||!suara||!siapAudio())return;const o=this.bus=ac.createGain(),kirim=ac.createGain(),w=ac.currentTime;kirim.gain.value=.3;o.gain.setValueAtTime(.0001,w);o.gain.linearRampToValueAtTime(s.keras,w+.5);o.connect(induk);o.connect(kirim);kirim.connect(gema);o.kirim=kirim;
+    const z=30/s.tempo,ak=s.akor.split(' ').map(x=>AK[x]);let n=0,t=w+.08;
+    const isi=()=>{if(t<ac.currentTime)t=ac.currentTime+.05;while(t<ac.currentTime+.7){const b=n>>3;s.isi(n%8,b,ak[b%ak.length],t,z,o);n++;t+=z}};isi();this.jam=setInterval(isi,200)},
+  henti(){clearInterval(this.jam);this.jam=0;const b=this.bus;this.bus=null;if(b){const t=ac.currentTime;b.gain.cancelScheduledValues(t);b.gain.setTargetAtTime(0,t,.12);setTimeout(()=>{b.disconnect();b.kirim.disconnect()},1200)}},
+  pelan(x){if(this.bus){const t=ac.currentTime,s=LAGU[this.kini];this.bus.gain.cancelScheduledValues(t);this.bus.gain.setTargetAtTime(x?s.keras*.2:s.keras,t,.1)}},
+  tombol(){suara=!suara;sim.set('suara',suara);suara?this.mulai():this.henti()}};
+/* browser baru mengizinkan suara setelah layar disentuh; suara berhenti saat aplikasi ditinggalkan */
+addEventListener('pointerdown',()=>{if(suara&&(Musik.kini||ac))siapAudio()});
+document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend().catch(()=>{}):suara&&siapAudio()});
 const nada=ok=>{if(suara&&siapAudio())bunyi(ok?79:67,ac.currentTime,.13,.1,'triangle')};
-/* pengiring saat mengerjakan: 8 birama, diulang terus. Angka = nada MIDI, 0 = diam */
-const LAGU=[76,0,79,0,81,0,79,76, 72,0,76,0,74,0,0,0, 69,0,72,0,74,0,76,0, 74,0,71,0,67,0,0,0, 76,0,79,0,84,0,81,79, 81,0,79,0,76,0,0,0, 77,0,76,0,74,0,72,0, 74,0,79,0,72,0,0,0],BAS=[48,45,41,43,48,45,41,43];
-const iring={jam:0,bus:null,
-  mulai(){if(this.jam||!suara||!siapAudio())return;const bus=this.bus=ac.createGain();bus.gain.value=.55;bus.connect(ac.destination);let n=0,t=ac.currentTime+.08;const D=.27;
-    const isi=()=>{if(t<ac.currentTime)t=ac.currentTime+.05;while(t<ac.currentTime+.6){const k=n%64,b=BAS[k>>3];if(LAGU[k])bunyi(LAGU[k],t,.42,.1,'triangle',bus);
-      if(k%8===0)bunyi(b,t,.75,.16,'sine',bus);if(k%8===4)bunyi(b+7,t,.5,.11,'sine',bus);if(k%4===2){bunyi(b+12,t,.16,.045,'triangle',bus);bunyi(b+19,t,.16,.035,'triangle',bus)}n++;t+=D}};isi();this.jam=setInterval(isi,200)},
-  henti(){clearInterval(this.jam);this.jam=0;const b=this.bus;this.bus=null;if(b){b.gain.setTargetAtTime(0,ac.currentTime,.06);setTimeout(()=>b.disconnect(),900)}},
-  pelan(x){if(this.bus)this.bus.gain.setTargetAtTime(x?.12:.55,ac.currentTime,.08)}};
-const putar=ls=>{if(!suara||!siapAudio())return;const t=ac.currentTime+.15;ls.forEach(([m,s,d,v,j])=>bunyi(m,t+s,d,v||.12,j||'triangle'))};
+/* detak pada 3 detik terakhir */
+const detak=s=>{if(suara&&siapAudio()){const t=ac.currentTime;alat.kayu(s===1?88:s===2?84:81,t,.22,induk)}};
+const putar=ls=>{if(!suara||!siapAudio())return;const t=ac.currentTime+.15;ls.forEach(([m,s,d,v,j])=>{if(m<0)alat.desis(t+s,d,v,m===-1?1800:7000,induk);else if(j==='l')alat.lonceng(m,t+s,v||.12,induk);else bunyi(m,t+s,d,v||.12,j||'triangle')})};
 /* nilai bagus: fanfare riang. nilai kurang: lembut, lalu naik lagi sebagai penyemangat */
-const laguBagus=()=>putar([[67,0,.2],[72,.15,.2],[76,.3,.2],[79,.45,.35],[76,.7,.2],[79,.85,.3],[84,1.05,1.3,.15],[79,1.05,1.3,.08],[76,1.05,1.3,.08],[48,0,.5,.16,'sine'],[43,.45,.5,.16,'sine'],[48,1.05,1.4,.2,'sine'],[88,1.35,.3,.05],[91,1.5,.3,.05],[96,1.65,.7,.05]]);
+const laguBagus=()=>putar([[67,0,.2],[72,.15,.2],[76,.3,.2],[79,.45,.35],[76,.7,.2],[79,.85,.3],[84,1.05,1.3,.15],[79,1.05,1.3,.08],[76,1.05,1.3,.08],[48,0,.5,.16,'sine'],[43,.45,.5,.16,'sine'],[48,1.05,1.4,.2,'sine'],[88,1.35,.3,.05,'l'],[91,1.5,.3,.05,'l'],[96,1.65,.7,.05,'l']]);
 const laguKurang=()=>putar([[76,0,.45,.1],[74,.35,.45,.1],[72,.7,.45,.1],[69,1.05,.7,.1],[45,0,.9,.14,'sine'],[41,1.05,.9,.14,'sine'],[67,1.75,.35,.1],[72,2.05,.35,.1],[76,2.35,.9,.1],[48,2.05,1.2,.14,'sine']]);
+/* nilai 100: fanfare ditambah taburan lonceng */
+const laguSempurna=()=>{laguBagus();putar([84,88,91,96,91,96,100,103].map((m,i)=>[m,2+i*.11,.6,.07,'l']).concat([[-2,1.05,.5,.06]]))};
+/* lulus ujian level dan akhir lomba: lagu kemenangan */
+const laguMenang=()=>putar([[67,0,.14],[67,.16,.14],[67,.32,.14],[72,.48,.5,.15],[76,.48,.5,.09],[69,1,.14],[72,1.16,.14],[77,1.32,.45,.15],[72,1.32,.45,.09],[71,1.8,.14],[74,1.96,.14],[79,2.12,.4,.15],[84,2.6,1.9,.16],[79,2.6,1.9,.1],[76,2.6,1.9,.1],[48,.48,.5,.2,'sine'],[41,1.32,.5,.2,'sine'],[43,2.12,.45,.2,'sine'],[48,2.6,1.9,.22,'sine'],[-1,.48,.12,.1],[-1,1.32,.12,.1],[-1,2.12,.12,.1],[-2,2.6,.3,.08],[88,2.9,.5,.06,'l'],[91,3.05,.5,.06,'l'],[96,3.2,.5,.06,'l'],[100,3.35,.9,.06,'l']]);
+const tmbMusik=()=>`<button data-a="musik" aria-label="Musik" aria-pressed="${suara}" style="padding:0 12px;flex:none">${ikonMusik()}</button>`;
 const ikonMusik=()=>`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="#17403a" stroke-width="2.500"/><ellipse cx="6" cy="18" rx="3.500" ry="3" fill="#17403a"/><ellipse cx="17" cy="16" rx="3.500" ry="3" fill="#17403a"/>${suara?'':'<path d="M3 3l18 18" stroke="#c0202c" stroke-width="3.500" stroke-linecap="round"/>'}</svg>`;
-function show(h){clearInterval(tick);clearTimeout(poll);sesi++;scrollTo(0,0);app.innerHTML=h;if(!$('.main'))iring.henti()}
+/* lagu = nama musik untuk layar ini, kosong berarti tanpa musik */
+function show(h,lagu){clearInterval(tick);clearTimeout(poll);sesi++;scrollTo(0,0);app.innerHTML=h;Musik.ganti(lagu)}
+const laguNanti=(n,ms)=>{const s=sesi;setTimeout(()=>{if(s===sesi)Musik.ganti(n)},ms)};
 function err(e){const x=(dlg.open&&dlg.querySelector('.err'))||$('#err');if(x)x.textContent=e.message||e}
 async function sibuk(b,f){if(b&&b.disabled)return;if(b)b.disabled=true;err('');try{return await f()}catch(e){err(e)}finally{if(b)b.disabled=false}}
 const E='<p class="err" id="err" role="alert"></p>';
@@ -210,7 +253,7 @@ const koin='<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" 
 function login(p){
   show(`<div class="w s st" style="justify-items:center;padding-top:3vh">${logo()}<h1>Hitung Cepat</h1><div class="sbt">${maskot()}</div>
   <form class="card st" style="width:100%" data-f="masuk"><label>Username<input id="u" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>Password<input id="p" type="password" autocomplete="current-password"></label>
-  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p><p style="text-align:center;font-size:14px;margin:0"><b>Versi 11</b> (50 hal per level)</p></form>
+  ${E}<button class="y">Masuk</button><p class="mut">Belum punya akun atau lupa password? Hubungi admin RUBEFA.</p><p style="text-align:center;font-size:14px;margin:0"><b>Versi 11.1</b> (50 hal per level)</p></form>
   ${DEMO?`<div class="card st" style="width:100%"><h3>Mode coba: pilih dasbor</h3><div class="r">${['siswa','guru','superadmin'].map(x=>`<button data-a="contoh" data-v="${x}">${peranNm[x]}</button>`).join('')}</div></div>`:''}</div>`);
   if(p)err(p);
 }
@@ -226,8 +269,8 @@ function rumah(){G={};D={};if(saya.peran!=='siswa')return dasbor('ringkas');
 const TAB={siswa:[['main','Main'],['riwayat','Nilai saya'],['profil','Profil']],guru:[['ringkas','Ringkasan'],['siswa','Siswa'],['kode','Kode live'],['live','Lomba'],['soal','Bank soal'],['nilai','Nilai'],['laporan','Laporan'],['profil','Profil']]};
 TAB.superadmin=[...TAB.guru.slice(0,2),['akun','Akun'],...TAB.guru.slice(2,7),['aturan','Aturan'],TAB.guru[7]];
 function dasbor(t,a){
-  tutup();show(`<div class="w st"><div class="bar">${logo('kc')}<div class="siapa"><b>${esc(saya.nama)}</b>${peranNm[saya.peran]}${saya.kelas?', '+esc(saya.kelas):''}${saya.lv?', '+nm(saya.lv):''}</div></div>
-  <div class="tab" role="tablist">${TAB[saya.peran].filter(([k])=>k!=='kode'||SIM.ringkas?.d.wajib!==false).map(([k,n])=>`<button role="tab" aria-selected="${k===t}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>${E}<div id="isi1" class="st"><p>Memuat…</p></div></div>`);
+  tutup();show(`<div class="w st"><div class="bar">${logo('kc')}<div class="siapa"><b>${esc(saya.nama)}</b>${peranNm[saya.peran]}${saya.kelas?', '+esc(saya.kelas):''}${saya.lv?', '+nm(saya.lv):''}</div>${saya.peran==='siswa'?tmbMusik():''}</div>
+  <div class="tab" role="tablist">${TAB[saya.peran].filter(([k])=>k!=='kode'||SIM.ringkas?.d.wajib!==false).map(([k,n])=>`<button role="tab" aria-selected="${k===t}" data-a="tab" data-v="${k}">${n}</button>`).join('')}</div>${E}<div id="isi1" class="st"><p>Memuat…</p></div></div>`,saya.peran==='siswa'?'beranda':'');
   const s=sesi;return isiTab[t](h=>{if(s===sesi)$('#isi1').innerHTML=h;return s===sesi},a).catch(e=>{if(s===sesi){$('#isi1').innerHTML='';err(e)}})}
 const batang=(l,v)=>`<div class="bt"><span>${nm(l)}</span><i><u style="width:${v}%"></u></i><b>${v}%</b></div>`;
 /* halaman yang pernah dibuka langsung tampil, lalu diperbarui diam-diam bila datanya berubah */
@@ -457,23 +500,23 @@ function siap(k){const d=D.s,st=d.st,p=st.paket[k-1],info=(h,x)=>buka(`<div clas
   D.siapkan=ambilSoal(d.level,k);D.siapkan.catch(()=>{D.siapkan=null});buka(`<form class="st" data-f="latih" data-k="${k}"><h2>${k?`${nm(d.level)}, Hal ${lb(k)}`:'Ujian '+nm(d.level)}</h2><p>${k?p.n:st.nUji} soal. Soal maju terus dan tidak bisa kembali. Ketik jawabannya, lalu tekan Jawab. Hasil dan reviewnya muncul setelah semua soal dijawab.</p>${k?'':`<p>Nilai lulus ${d.setelan.ujian}.</p>`}<p class="err" role="alert"></p><div class="r"><button type="button" data-a="tutup">Batal</button><button class="y">Mulai</button></div></form>`)}
 function mulaiMain(o){tutup();G={...G,...o,jawab:o.jawab||[]};G.no=G.jawab.length;G.no<G.soal.length?tanya():usai()}
 const judul=()=>G.live?nm(G.level):G.paket?`${nm(G.level)}, Hal ${lb(G.paket)}`:'Ujian '+nm(G.level);
-const baca=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/×/g,' kali ').replace(/÷|:/g,' bagi ').replace(/\+/g,' tambah ').replace(/[−-]/g,' kurang '));u.lang='id-ID';u.rate=.95;iring.pelan(true);u.onend=u.onerror=()=>iring.pelan(false);speechSynthesis.speak(u)}catch(e){}};
+const baca=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/×/g,' kali ').replace(/÷|:/g,' bagi ').replace(/\+/g,' tambah ').replace(/[−-]/g,' kurang '));u.lang='id-ID';u.rate=.95;Musik.pelan(true);u.onend=u.onerror=()=>Musik.pelan(false);speechSynthesis.speak(u)}catch(e){}};
 function tanya(){
   const q=G.soal[G.no],hit=/[+\-−×÷x*/:]/.test(q.s)&&/^[\d\s+\-−×÷x*/:().,]+$/.test(q.s),teks=hit?q.s+' = ?':q.s,n=teks.length;
   const uk=n<11?'clamp(48px,15vw,84px)':n<16?'clamp(40px,11.5vw,70px)':n<24?'clamp(30px,8.5vw,56px)':n<50?'28px':'21px';
   const teksJwb=!q.p&&q.t==='teks';
   G.isi='';G.kunci=false;G.opsi=q.p;
-  show(`<div class="w s main"><div class="bar"><button data-a="jeda" aria-label="Jeda" style="background:var(--or);padding:0 14px"><svg width="18" height="20" viewBox="0 0 18 20"><path fill="#fff" stroke="#17403a" stroke-width="1.500" d="M2 2h5v16H2zM11 2h5v16h-5z"/></svg></button><button data-a="musik" id="ms" aria-label="Musik" aria-pressed="${suara}" style="padding:0 12px">${ikonMusik()}</button><h3 style="flex:1;text-align:center">${judul()}</h3><div class="koin" style="padding:6px 14px" aria-label="Soal ${G.no+1} dari ${G.soal.length}">${G.no+1}/${G.soal.length}</div></div>
+  show(`<div class="w s main"><div class="bar"><button data-a="jeda" aria-label="Jeda" style="background:var(--or);padding:0 14px"><svg width="18" height="20" viewBox="0 0 18 20"><path fill="#fff" stroke="#17403a" stroke-width="1.500" d="M2 2h5v16H2zM11 2h5v16h-5z"/></svg></button>${tmbMusik()}<h3 style="flex:1;text-align:center">${judul()}</h3><div class="koin" style="padding:6px 14px" aria-label="Soal ${G.no+1} dari ${G.soal.length}">${G.no+1}/${G.soal.length}</div></div>
   <div class="jl" id="jl">${muka('')}<div class="tm"><i id="tm"></i></div></div>
   <div class="card q" id="q" aria-live="polite">${'speechSynthesis'in window?'<button class="sp" data-a="suara" aria-label="Bacakan soal"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="#fff" d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.500q3 3.500 0 7" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></svg></button>':''}<div class="b" style="font-weight:700;font-size:${uk}">${esc(teks)}</div><h3 id="fb"></h3></div>
   ${G.opsi?`<div class="op ${G.opsi.some(x=>x.length>8)?'pj':''}" style="--n:${G.opsi.length===4?2:G.opsi.length}">${G.opsi.map((p,i)=>`<button class="c${i}" data-a="pilih" data-v="${i}">${esc(p)}</button>`).join('')}</div>`:
   teksJwb?`<form class="join" data-f="ketik"><input id="jw" autocomplete="off" aria-label="Jawaban"><button class="y">Jawab</button></form>`:
-  `<div class="isi" id="isi" aria-label="Jawabanmu"></div><div class="pad">${['7','8','9','hapus','4','5','6','−','1','2','3',',','0','OK'].map((k,i)=>`<button data-a="tombol" data-v="${k}" class="${k==='OK'?'y':/\d/.test(k)?'c'+i%4:''}" style="${k==='0'||k==='OK'?'grid-column:span 2':k==='hapus'?'font-size:17px':''}">${k==='OK'?'Jawab':k==='hapus'?'Hapus':k}</button>`).join('')}</div>`}</div>`);
-  $('#jw')?.focus();iring.mulai();G.t0=performance.now();jam()}
-function jam(){const q=G.soal[G.no],f=()=>{const s=1-(performance.now()-G.t0)/(q.w*1000);if($('#tm'))$('#tm').style.width=Math.max(0,s*100)+'%';if(s<=0&&!G.kunci)jawab('')};clearInterval(tick);f();tick=setInterval(f,100)}
-function jeda(){if(G.kunci)return;const L=G.live;if(!L){G.lewat=performance.now()-G.t0;clearInterval(tick);iring.henti();$('#q').style.visibility='hidden'}
+  `<div class="isi" id="isi" aria-label="Jawabanmu"></div><div class="pad">${['7','8','9','hapus','4','5','6','−','1','2','3',',','0','OK'].map((k,i)=>`<button data-a="tombol" data-v="${k}" class="${k==='OK'?'y':/\d/.test(k)?'c'+i%4:''}" style="${k==='0'||k==='OK'?'grid-column:span 2':k==='hapus'?'font-size:17px':''}">${k==='OK'?'Jawab':k==='hapus'?'Hapus':k}</button>`).join('')}</div>`}</div>`,G.live?'lomba':G.paket?'latihan':'ujian');
+  $('#jw')?.focus();Musik.pelan(false);G.dtk=0;G.t0=performance.now();jam()}
+function jam(){const q=G.soal[G.no],f=()=>{const s=1-(performance.now()-G.t0)/(q.w*1000);if($('#tm'))$('#tm').style.width=Math.max(0,s*100)+'%';const n=Math.ceil(s*q.w);if(n>0&&n<=3&&n!==G.dtk&&!G.kunci&&q.w>5){G.dtk=n;detak(n)}if(s<=0&&!G.kunci)jawab('')};clearInterval(tick);f();tick=setInterval(f,100)}
+function jeda(){if(G.kunci)return;const L=G.live;if(!L){G.lewat=performance.now()-G.t0;clearInterval(tick);Musik.pelan(true);$('#q').style.visibility='hidden'}
   buka(`<div class="st"><h2>${L?'Keluar dari permainan?':'Istirahat sebentar'}</h2><p>${L?'Waktu soal tetap berjalan. Kamu bisa masuk lagi dengan kode yang sama selama permainan belum selesai.':'Waktu berhenti dan soal disembunyikan. Jika keluar, pengerjaan ini tidak dinilai dan harus diulang dari awal.'}</p><div class="r"><button data-a="keluarMain">Keluar</button><button class="y" data-a="lanjut">Lanjut main</button></div></div>`)}
-function lanjut(){tutup();if(!G.live&&G.lewat!=null){G.t0=performance.now()-G.lewat;G.lewat=null;$('#q').style.visibility='';iring.mulai();jam()}}
+function lanjut(){tutup();if(!G.live&&G.lewat!=null){G.t0=performance.now()-G.lewat;G.lewat=null;$('#q').style.visibility='';Musik.pelan(false);jam()}}
 function tombol(k){if(G.kunci||!$('#isi')||dlg.open)return;
   if(k==='OK'){if(/\d/.test(G.isi))jawab(G.isi);return}
   if(k==='hapus')G.isi=G.isi.slice(0,-1);else if(k==='−')G.isi=G.isi[0]==='-'?G.isi.slice(1):'-'+G.isi;
@@ -494,13 +537,13 @@ async function hasilLatih(){show(`<div class="w s st"><h1>Selesai!</h1><p id="tg
   for(let i=0;i<4&&!r;i++){try{r=await api('selesai',d)}catch(e){if(s!==sesi)return;err(e);if(/kedaluwarsa/.test(e.message))break;await new Promise(o=>setTimeout(o,1200*(i+1)))}}
   if(s!==sesi)return;
   if(!r){$('#tg').textContent='Hasil belum terkirim.';$('#ulang').innerHTML='<div class="r"><button class="y" data-a="kirim">Kirim ulang hasil</button><button data-a="keluarMain">Kembali</button></div>';return}
-  const k=G.paket,st=r.st,lj=st.paket.findIndex((p,i)=>p.n&&!p.lulus&&p.buka!==false&&i+1!==k)+1,kini=G.level===saya.lv;r.lulus?laguBagus():laguKurang();D.s={...D.s,level:G.level,st};{const c=SIM['main'+(kini?'':G.level)];if(c)c.d={...c.d,st},c.t=0}
+  const k=G.paket,st=r.st,lj=st.paket.findIndex((p,i)=>p.n&&!p.lulus&&p.buka!==false&&i+1!==k)+1,kini=G.level===saya.lv;r.lulus?(!k?laguMenang:r.nilai>=100?laguSempurna:laguBagus)():laguKurang();D.s={...D.s,level:G.level,st};{const c=SIM['main'+(kini?'':G.level)];if(c)c.d={...c.d,st},c.t=0}
   show(`<div class="w s st"><p>${judul()}</p><div class="bar" style="justify-content:start">${maskot('kc')}<div><h1>${r.lulus?(k?'Hasilmu bagus!':'Kamu lulus!'):'Ayo coba lagi'}</h1><p>${r.lulus?(k?(st.siapUjian&&kini&&!st.lulusUjian?'Halaman yang tuntas sudah cukup. Kamu boleh ikut ujian level.':(k%2&&!st.paket[k].lulus?`Sekarang lanjut ke bagian B.`:st.lulus+' dari '+st.paket.length/2+' halaman sudah tuntas.')):G.level==='10'?'Semua level sudah tuntas!':'Gurumu akan menaikkan levelmu.'):`Butuh nilai ${r.batas} ke atas.`}</p></div></div>${stars(r.bt).replace('bts','bts gd')}${kartuHasil(r.benar,r.jumlah,r.ms)}
-  <div class="r">${k&&r.lulus&&st.siapUjian&&kini&&!st.lulusUjian?'<button class="y" data-a="ujian">Ikut ujian level</button>':''}${r.lulus?'':`<button class="y" data-a="${k?'paket':'ujian'}" data-v="${k}">Ulangi</button>`}${k&&r.lulus&&lj?`<button class="y" data-a="paket" data-v="${lj}">Lanjut Hal ${lb(lj)}</button>`:''}<button data-a="keluarMain">Semua halaman</button></div>${reviewHTML(r.review)}</div>`)}
+  <div class="r">${k&&r.lulus&&st.siapUjian&&kini&&!st.lulusUjian?'<button class="y" data-a="ujian">Ikut ujian level</button>':''}${r.lulus?'':`<button class="y" data-a="${k?'paket':'ujian'}" data-v="${k}">Ulangi</button>`}${k&&r.lulus&&lj?`<button class="y" data-a="paket" data-v="${lj}">Lanjut Hal ${lb(lj)}</button>`:''}<button data-a="keluarMain">Semua halaman</button></div>${reviewHTML(r.review)}</div>`);laguNanti('beranda',r.lulus&&!k?5200:4000)}
 
 /* ---------- live: siswa ---------- */
 async function gabung(kode){const r=await api('gabung',{kode});sim.set('live',{kode:r.kode,akun:saya.id});G={live:r.kode,level:r.level};
-  show(`<div class="w s st"><div class="bar"><h3>${nm(r.level)}</h3><button data-a="keluarMain">Keluar</button></div><h1>Siap, ${esc(saya.nama.split(' ')[0])}?</h1><div class="bar" style="justify-content:start">${maskot("kc")}<p>Permainan dimulai saat guru menekan Mulai.</p></div><div class="card st"><h3 id="jp">Yang sudah masuk</h3><div class="nm" id="nm"></div></div>${E}</div>`);
+  show(`<div class="w s st"><div class="bar">${tmbMusik()}<h3>${nm(r.level)}</h3><button data-a="keluarMain">Keluar</button></div><h1>Siap, ${esc(saya.nama.split(' ')[0])}?</h1><div class="bar" style="justify-content:start">${maskot("kc")}<p>Permainan dimulai saat guru menekan Mulai.</p></div><div class="card st"><h3 id="jp">Yang sudah masuk</h3><div class="nm" id="nm"></div></div>${E}</div>`,'lobi');
   const s=sesi,cek=async()=>{try{const r=await api('cek',{kode});if(s!==sesi)return;err('');
       if(r.status==='main')return mulaiMain({soal:r.soal,jawab:r.jawab});
       if(r.status==='selesai')return hasilLive(r.papan);
@@ -512,22 +555,22 @@ function papanHTML(ps,n,me){const m=Math.max(1,...ps.map(p=>p.skor));return ps.l
 function hasilLive(ps){tutup();G.usai=true;sim.set('live',null);const k=G.live,n=G.soal?.length;
   show(`<div class="w s st"><h1 id="pr"></h1><div id="hk"></div><div class="card st"><h3>Papan peringkat</h3><div id="pp"></div></div><div id="rv"></div><button class="y" data-a="rumah">Ke beranda</button></div>`);
   const isi=(ps,st)=>{const i=ps.findIndex(p=>p.id===saya.id);$('#pr').textContent=i<0?'Permainan selesai':'Peringkat '+(i+1)+(st==='selesai'?'':' sementara');if(i>=0&&n)$('#hk').innerHTML=kartuHasil(ps[i].benar,n,ps[i].ms);$('#pp').innerHTML=papanHTML(ps,0,saya.id)};
-  isi(ps,'');{const p=ps.find(p=>p.id===saya.id);if(p&&n)p.benar/n>=.8?laguBagus():laguKurang()}const s=sesi;let kali=0;const cek=async()=>{let st;try{const r=await api('cek',{kode:k});if(s!==sesi)return;st=r.status;isi(r.papan,st);if(r.review)$('#rv').innerHTML=reviewHTML(r.review);else if(!$('#rv').innerHTML)$('#rv').innerHTML='<p class="card">Review jawaban muncul setelah semua siswa selesai.</p>'}catch(e){}if(s===sesi&&st!=='selesai'&&kali++<120)poll=setTimeout(cek,5000)};cek()}
+  isi(ps,'');{const p=ps.find(p=>p.id===saya.id);if(p&&n)(p.benar/n>=.8?laguMenang:laguKurang)()}laguNanti('beranda',5200);const s=sesi;let kali=0;const cek=async()=>{let st;try{const r=await api('cek',{kode:k});if(s!==sesi)return;st=r.status;isi(r.papan,st);if(r.review)$('#rv').innerHTML=reviewHTML(r.review);else if(!$('#rv').innerHTML)$('#rv').innerHTML='<p class="card">Review jawaban muncul setelah semua siswa selesai.</p>'}catch(e){}if(s===sesi&&st!=='selesai'&&kali++<120)poll=setTimeout(cek,5000)};cek()}
 
 /* ---------- live: guru ---------- */
 function ruangGuru(r){const link=r.url?r.url+(r.url.includes('?')?'&':'?')+'kode='+r.kode:'';G={ruang:r,link};
   show(`<div class="w st" style="max-width:760px"><div class="bar"><button data-a="tab" data-v="live">Kembali</button><h3>${nm(r.level)}, ${r.jumlah} soal</h3><button data-a="akhiri">Akhiri</button></div>
-  <div><p>Kode permainan</p><div class="kode">${esc(r.kode)}</div></div>${link?'<button data-a="salin">Salin tautan gabung</button>':''}${E}
-  <div id="mul"><button class="y" style="width:100%;font-size:21px" data-a="mulai">Mulai permainan</button></div><div class="card st"><h3 id="jp">Menunggu siswa</h3><div id="pp"></div></div></div>`);pantau()}
+  <div><div class="bar"><p>Kode permainan</p>${tmbMusik()}</div><div class="kode">${esc(r.kode)}</div></div>${link?'<button data-a="salin">Salin tautan gabung</button>':''}${E}
+  <div id="mul"><button class="y" style="width:100%;font-size:21px" data-a="mulai">Mulai permainan</button></div><div class="card st"><h3 id="jp">Menunggu siswa</h3><div id="pp"></div></div></div>`,'lobi');pantau()}
 function pantau(){const s=sesi,r=G.ruang;clearTimeout(poll);const cek=async()=>{let d;try{d=await api('cek',{kode:r.kode});if(s!==sesi)return;err('');gambar(d)}catch(e){if(s!==sesi)return;err(e);if(/Kode tidak/.test(e.message))return sim.set('ruang',null)}if(!d||d.status!=='selesai')poll=setTimeout(cek,3000)};cek()}
-function gambar(d){const n=d.papan.length,u=d.papan.filter(p=>p.usai).length;$('#jp').textContent=d.status==='lobi'?(n?n+' siswa sudah masuk':'Menunggu siswa'):d.status==='main'?`${u} dari ${n} siswa selesai`:'Hasil akhir';
+function gambar(d){if(d.status==='main')Musik.ganti('lomba');else if(d.status==='selesai'&&Musik.kini){Musik.ganti('');laguMenang()}const n=d.papan.length,u=d.papan.filter(p=>p.usai).length;$('#jp').textContent=d.status==='lobi'?(n?n+' siswa sudah masuk':'Menunggu siswa'):d.status==='main'?`${u} dari ${n} siswa selesai`:'Hasil akhir';
   $('#pp').innerHTML=d.status==='lobi'?`<div class="nm">${d.papan.map(p=>`<span>${esc(p.nama)}</span>`).join('')}</div>`:papanHTML(d.papan,G.ruang.jumlah);if(d.status!=='lobi')$('#mul').innerHTML='';if(d.status==='selesai')sim.set('ruang',null)}
 
 /* ---------- peristiwa ---------- */
 const klik={bukaLap:v=>dasbor('lapSiswa',{id:v,bulan:D.bln||blnIni()}),
   lapPdf:(v,b)=>sibuk(b,async()=>simpanFile(await pdfDari(await lembarLaporan(D.ls)),namaLap(D.ls)+'.pdf')),lapGbr:(v,b)=>sibuk(b,async()=>simpanFile(await blobK(await lembarLaporan(D.ls),'image/png'),namaLap(D.ls)+'.png')),
   eksLap:(v,b)=>sibuk(b,async()=>{await muatXLSX();const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,lembar([['Nama','Kelas','Level','Hari berlatih','Pengerjaan','Soal dijawab','Benar','Rata-rata nilai','Rata-rata bulan lalu','Bagian halaman bagus','Nilai ujian'],...D.lap.map(a=>[a.nama,a.kelas,a.lv?pn(a.lv):'',a.x.hari,a.x.n,a.x.soal,a.x.benar,a.x.n?a.x.rata:'',a.lalu??'',a.x.paket,a.x.ujian??''])],[26,14,10,14,12,14,10,16,20,13,12]),'Laporan');await unduh(wb,`Laporan Siswa ${nb(D.bln)}.xlsx`)}),
-  titik(v){$('#gt').innerHTML=titik(D.g[v]);document.querySelectorAll('.gr button').forEach((b,i)=>b.classList.toggle('pl',i==v))},rapor:v=>dasbor('rapor',v),musik(v,b){suara=!suara;sim.set('suara',suara);suara?iring.mulai():iring.henti();b.innerHTML=ikonMusik();b.setAttribute('aria-pressed',suara)},rumah,tutup,tombol,jeda,lanjut,tab:v=>dasbor(v),level:()=>siap(),paket:v=>siap(+v),ujian:()=>siap(0),fLevel:v=>formLevel(v),
+  titik(v){$('#gt').innerHTML=titik(D.g[v]);document.querySelectorAll('.gr button').forEach((b,i)=>b.classList.toggle('pl',i==v))},rapor:v=>dasbor('rapor',v),musik(v,b){Musik.tombol();b.innerHTML=ikonMusik();b.setAttribute('aria-pressed',suara)},rumah,tutup,tombol,jeda,lanjut,tab:v=>dasbor(v),level:()=>siap(),paket:v=>siap(+v),ujian:()=>siap(0),fLevel:v=>formLevel(v),
   contoh:(v,b)=>sibuk(b,()=>masuk(v,'coba123')),logout(){token='';saya=null;SIM={};sim.set('token','');sim.set('live',null);login()},
   ya:(v,b)=>sibuk(b,()=>D.ya()),suara:()=>baca(G.soal[G.no].s),pilih:v=>jawab(G.opsi[v]),kirim:()=>G.live?kirimLive():hasilLatih(),
   keluarMain(){const l=G.live?'':G.level;sim.set('live',null);G={};dasbor('main',l)},

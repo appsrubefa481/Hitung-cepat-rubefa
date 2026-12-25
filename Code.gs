@@ -968,4 +968,9 @@ function buatInti(db) {
   return inti;
 }
 /* ===== AKHIR INTI ===== */
+/* Untuk memastikan isi kode ini sama persis dengan aslinya */
+function sidikKode() {
+  var t = [buku_, setup, resetSuperadmin, luas_, kolomBagian_, judulProgres_, lembar_, doGet, doPost, api, penyimpanan_, normJawab, bersihNama, acak, jenisHitung, hitungSkor, tampilkan, buatReview, bintang, namaBagian, soalLatihan, isiPaket, buatInti].map(String).join('') + JSON.stringify([SH, JUDUL_KODE, VERSI, LEVELS, NPAKET, NBAG, UJIAN]);
+  Logger.log('Sidik: ' + t.length + ' ' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, t, Utilities.Charset.UTF_8)));
+}
 // SELESAI Code.gs
