@@ -2,7 +2,7 @@
 
 Bahan: `Code.gs`, `Index.html`, `Gambar.html`, `Template_Soal_Hitung_Cepat_RUBEFA.xlsx`, dan `Template_Soal_Ujian_Level_RUBEFA.xlsx`.
 
-> **Sudah memasang versi 1?** Pakai Google Sheets yang sama. Ganti seluruh isi `Code.gs` dan `Index`, tambahkan file `Gambar`, jalankan `setup` lagi, lalu terbitkan versi baru (lihat Catatan). Soal dan nilai lama tetap ada. PIN guru tidak dipakai lagi. Soal lama otomatis dibagi per 10 soal menjadi paket. Akun siswa yang belum punya level perlu ditentukan levelnya.
+> **Sudah memasang versi 1?** Pakai Google Sheets yang sama. Ganti seluruh isi `Code.gs` dan `Index`, tambahkan file `Gambar`, jalankan `setup` lagi, lalu terbitkan versi baru (lihat Catatan). Soal dan nilai lama tetap ada. PIN guru tidak dipakai lagi. Soal lama otomatis dibagi per 10 soal menjadi halaman. Akun siswa yang belum punya level perlu ditentukan levelnya.
 
 ## Tahap 1. Pasang server
 
@@ -34,7 +34,7 @@ Bahan: `Code.gs`, `Index.html`, `Gambar.html`, `Template_Soal_Hitung_Cepat_RUBEF
 
 ## Tahap 4. Isi soal
 
-Template berisi 1.000 baris per level (50 paket), dan kolom Paket sudah terisi. Timpa soal contohnya.
+Template berisi 1.000 baris per level (50 halaman), dan kolom Hal sudah terisi. Timpa soal contohnya.
 
 1. Menu **Bank soal > Impor Excel**, lalu pilih template yang sudah diisi.
 2. Pilih mengganti soal lama atau menambahkan, lalu simpan.
@@ -45,7 +45,7 @@ Template berisi 1.000 baris per level (50 paket), dan kolom Paket sudah terisi. 
 
 ## Tahap 5. Main live
 
-1. Guru: **Ruang live > pilih level > Buat kode**.
+1. Guru: **Lomba > pilih level > Buat kode**.
 2. Siswa masuk ke akunnya, lalu memasukkan kode 6 angka.
 3. Setelah semua masuk, guru menekan **Mulai permainan**.
 
@@ -60,15 +60,15 @@ Template berisi 1.000 baris per level (50 paket), dan kolom Paket sudah terisi. 
 
 ## Alur belajar siswa
 
-**Kode masuk:** awalnya mati, jadi siswa langsung bisa mengerjakan. Kalau ingin diwajibkan, superadmin mencentangnya di menu **Aturan**. Setelah itu menu **Kode masuk** muncul untuk guru.
+**Kode live:** guru membuat kode di menu **Kode live**, lalu mengirimnya ke siswa (ada tombol WhatsApp). Setelah memasukkan kode itu, siswa bisa mengerjakan Hal sampai kodenya habis masa berlaku atau ditutup. Superadmin bisa mematikan kewajiban ini di menu **Aturan**.
 
 1. Guru atau superadmin menentukan level siswa di menu **Siswa > Atur level**.
-2. Setiap level berisi 1.000 soal: 50 paket, tiap paket 20 soal yang dibagi menjadi bagian A (10 soal) dan B (10 soal).
+2. Setiap level berisi 1.000 soal: 50 halaman, tiap halaman 20 soal yang dibagi menjadi bagian A (10 soal) dan B (10 soal).
 3. Soal maju terus. Tidak ada tanda benar atau salah selama mengerjakan. Jawaban angka diketik. Setelah soal terakhir, muncul jumlah benar dan salah, bintang, dan review semua soal beserta jawaban yang benar.
-4. Paket dianggap bagus jika nilainya 80 ke atas. Paket boleh diulang, yang dipakai nilai terbaik.
+4. Hal dianggap bagus jika nilainya 80 ke atas. Hal boleh diulang, yang dipakai nilai terbaik.
    Bintang tiap bagian (A atau B): benar semua = 5, salah 1-2 = 4, salah 3-4 = 3, salah 5-6 = 2, salah 7-9 = 1.
-   Paket dikerjakan berurutan, mulai dari Paket 1. Urutannya 1A, 1B, 2A, 2B, dan seterusnya. Bagian berikutnya terbuka setelah bagian sebelumnya bagus.
-5. Setelah 50 paket tuntas (jumlahnya bisa diubah di menu **Aturan**), **Ujian Level** terbuka: 20 soal acak dari bank soal ujian, yang terpisah dari soal paket. Nilai lulusnya 80.
+   Hal dikerjakan berurutan, mulai dari Hal 1. Urutannya 1A, 1B, 2A, 2B, dan seterusnya. Bagian berikutnya terbuka setelah bagian sebelumnya bagus.
+5. Setelah 50 halaman tuntas (jumlahnya bisa diubah di menu **Aturan**), **Ujian Level** terbuka: 20 soal acak dari bank soal ujian, yang terpisah dari soal halaman. Nilai lulusnya 80.
 6. Siswa yang lulus muncul di menu **Siswa** dengan tombol **Naikkan level**.
 
 **Diagram dan analisis nilai:** siswa melihatnya di menu **Nilai saya**. Guru dan superadmin membukanya lewat **Siswa > Rapor**. Analisis per jenis hitungan mulai terisi dari soal yang dikerjakan setelah versi ini dipasang.
@@ -97,8 +97,8 @@ Superadmin: **Akun > Kelola > Hapus siswa dan datanya**. Akun, nilai, rapor, pro
 - Soal boleh diedit langsung di sheet SOAL. Setelah itu jalankan `setup` sekali supaya langsung terbaca. Tanpa itu, perubahannya bisa baru terbaca sampai 6 jam kemudian.
 - Kode ruang berlaku paling lama 6 jam. Nilai tersimpan tetap di sheet HASIL.
 - Kunci jawaban baru dikirim ke HP siswa di review, setelah selesai. Di ruang live, review muncul setelah semua siswa selesai. Penilaian dilakukan di server.
-- Nilai terbaik tiap paket dan ujian tersimpan di sheet PROGRES.
+- Nilai terbaik tiap halaman dan ujian tersimpan di sheet PROGRES.
 
 ## Mengecek versi server
 
-Buka alamat web app dengan tambahan `?cek=1` di belakang `/exec`. Jika muncul tulisan **Versi 10: 50 paket per level, kode masuk mati**, server sudah memakai kode terbaru. Jika yang muncul halaman login, kode lama masih terpasang: ulangi Deploy > Manage deployments > Edit > New version > Deploy.
+Buka alamat web app dengan tambahan `?cek=1` di belakang `/exec`. Jika muncul tulisan **Versi 11: 50 hal per level, kode live guru**, server sudah memakai kode terbaru. Jika yang muncul halaman login, kode lama masih terpasang: ulangi Deploy > Manage deployments > Edit > New version > Deploy.
