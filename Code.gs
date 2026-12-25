@@ -3,7 +3,8 @@
  * Tempel seluruh isi file ini ke Code.gs, lalu jalankan fungsi setup() satu kali.
  * Lupa password superadmin? Jalankan resetSuperadmin().
  */
-var SH = { SOAL: 'SOAL', HASIL: 'HASIL', AKUN: 'AKUN', PROGRES: 'PROGRES', CATATAN: 'CATATAN' };
+var SH = { SOAL: 'SOAL', HASIL: 'HASIL', AKUN: 'AKUN', PROGRES: 'PROGRES', CATATAN: 'CATATAN', KODE: 'KODE' };
+var JUDUL_KODE = ['Kode', 'Keterangan', 'Berlaku sampai', 'Dibuat oleh', 'Dibuat', 'Ditutup', 'Siswa bergabung (ID)'];
 
 /* Skrip dari menu Ekstensi memakai Google Sheets-nya sendiri.
    Skrip yang dibuat dari script.google.com memakai Google Sheets yang dibuat oleh setup(). */
@@ -26,7 +27,9 @@ function setup() {
   lembar_(ss, SH.HASIL, ['Waktu', 'Nama', 'Level', 'Mode', 'Benar', 'Jumlah Soal', 'Skor', 'Lama (detik)', 'ID Akun', 'Rincian']);
   lembar_(ss, SH.AKUN, ['ID', 'Username', 'Nama', 'Peran', 'Kelas', 'Kunci (jangan diubah)', 'Aktif', 'Dibuat', 'Level', 'WA Orang Tua']);
   lembar_(ss, SH.CATATAN, ['Bulan', 'ID Akun', 'Nama', 'Catatan Guru', 'Ditulis oleh']);
-  lembar_(ss, SH.PROGRES, ['ID Akun', 'Nama', 'Level', 'Paket 1', 'Paket 2', 'Paket 3', 'Paket 4', 'Paket 5', 'Paket 6', 'Paket 7', 'Paket 8', 'Paket 9', 'Paket 10', 'Ujian Level']);
+  lembar_(ss, SH.PROGRES, ['ID Akun', 'Nama', 'Level', 'Paket 1A', 'Paket 2A', 'Paket 3A', 'Paket 4A', 'Paket 5A', 'Paket 6A', 'Paket 7A', 'Paket 8A', 'Paket 9A', 'Paket 10A', 'Ujian Level',
+    'Paket 1B', 'Paket 2B', 'Paket 3B', 'Paket 4B', 'Paket 5B', 'Paket 6B', 'Paket 7B', 'Paket 8B', 'Paket 9B', 'Paket 10B']);
+  lembar_(ss, SH.KODE, JUDUL_KODE);
   var db = penyimpanan_(), l = db.akun(true);
   db.segarkan();
   if (l.some(function (a) { return a.peran === 'superadmin'; })) { Logger.log('SELESAI. Akun superadmin sudah ada.'); return; }
@@ -51,7 +54,10 @@ function lembar_(ss, nama, judul) {
   return s;
 }
 
-function doGet() {
+var VERSI = 'Versi 9: paket A dan B, hapus data siswa';
+function doGet(e) {
+  /* buka alamat /exec?cek=1 untuk melihat versi server yang sedang dipakai */
+  if (e && e.parameter && e.parameter.cek) return ContentService.createTextOutput(VERSI);
   /* getRawContent: isi file apa adanya. Gambar disisipkan tepat sebelum aplikasi. */
   var mentah = function (n) { return HtmlService.createTemplateFromFile(n).getRawContent(); };
   var isi = mentah('Index'), gambar = '', titik = '<main id="app">';
@@ -80,21 +86,30 @@ function api(aksi, data) {
 }
 
 function penyimpanan_() {
-  var ss = buku_(), c = CacheService.getScriptCache(), prop = PropertiesService.getScriptProperties();
-  function sheet(n) { var s = ss.getSheetByName(n); if (!s) throw new Error('Sheet ' + n + ' belum ada. Jalankan setup() dulu.'); return s; }
+  /* Google Sheets baru dibuka saat benar-benar perlu, karena membukanya lambat */
+  var buku = null, c = CacheService.getScriptCache(), prop = PropertiesService.getScriptProperties();
+  function sheet(n) { buku = buku || buku_(); var s = buku.getSheetByName(n); if (!s) throw new Error('Sheet ' + n + ' belum ada. Jalankan setup() dulu.'); return s; }
   function ambil(k) { var v = c.get(k); return v ? JSON.parse(v) : null; }
   function simpan(k, v, dtk) { c.put(k, JSON.stringify(v), dtk || 21600); }
   function coba(k, v, dtk) { try { simpan(k, v, dtk); } catch (x) { c.remove(k); } } /* cache maks 100 KB per kunci */
   function idBaru() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+  var kunciRahasia = null, aturan = null;
   function rahasia() {
+    if (kunciRahasia) return kunciRahasia;
     var r = prop.getProperty('RAHASIA');
     if (!r) { r = Utilities.getUuid() + Utilities.getUuid(); prop.setProperty('RAHASIA', r); }
-    return r;
+    return kunciRahasia = r;
   }
   function b64(x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); }
   function hash(p, garam) {
     var h = garam + '|' + p;
     for (var i = 0; i < 200; i++) h = b64(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + h, Utilities.Charset.UTF_8));
+    return h;
+  }
+  /* password baru: 20 putaran dengan kunci rahasia server. Format lama (200 putaran) tetap diterima. */
+  function hash2(p, garam) {
+    var h = garam + '|' + p;
+    for (var i = 0; i < 20; i++) h = b64(Utilities.computeHmacSha256Signature(garam + h, rahasia()));
     return h;
   }
   function tulis(s, rows, kolom) {
@@ -110,8 +125,9 @@ function penyimpanan_() {
       if (!o[r[0]] || !r[2] || !r[3]) return;
       var p = r.slice(4, 8).filter(function (x) { return x !== ''; }), id = r[9];
       if (!id) { id = idBaru(); kosong.push([k + 2, id]); }
-      /* baris lama tanpa nomor paket: 10 baris pertama = Paket 1, dan seterusnya */
-      var no = o[r[0]].length, pk = r[10] === '' ? (no < 100 ? Math.floor(no / 10) + 1 : 0) : r[10] === 'Ujian' ? UJIAN : Number(r[10]) || 0;
+      /* data lama tanpa A/B menjadi bagian A: '3' = 3A. Baris tanpa nomor: 10 baris pertama = 1A, dan seterusnya */
+      var no = o[r[0]].length, np = /^(\d+)([AB]?)$/i.exec(r[10].trim()),
+        pk = r[10] === '' ? (no < 100 ? 2 * Math.floor(no / 10) + 1 : 0) : r[10] === 'Ujian' ? UJIAN : np && Number(np[1]) ? 2 * Number(np[1]) - (np[2].toUpperCase() === 'B' ? 0 : 1) : 0;
       o[r[0]].push({ i: id, k: pk, s: r[2], j: r[3], p: p.length > 1 ? p : null, w: Number(r[8]) || 20 });
     });
     if (kosong.length > 20) {
@@ -123,8 +139,8 @@ function penyimpanan_() {
   }
   function kasih(o) {
     var jml = {}, isi = {};
-    LEVELS.forEach(function (l) { jml[l] = soalLatihan(o[l]).length; isi[l] = isiPaket(o[l]); coba('B' + l, o[l], 300); });
-    simpan('JML', jml, 300); simpan('ISI', isi, 300);
+    LEVELS.forEach(function (l) { jml[l] = soalLatihan(o[l]).length; isi[l] = isiPaket(o[l]); coba('B2_' + l, o[l], 1800); });
+    simpan('JML2', jml, 1800); simpan('ISI2', isi, 1800);
     return jml;
   }
   function bacaHasil(a, z) {
@@ -146,8 +162,8 @@ function penyimpanan_() {
     url: function () { return ScriptApp.getService().getUrl(); },
     tanggal: function (t) { return new Date(t.getTime() + 7 * 36e5).toISOString().slice(0, 10); },
     tanda: function (t) { return b64(Utilities.computeHmacSha256Signature(t, rahasia())); },
-    acakSandi: function (p) { var g = idBaru(); return g + '$' + hash(p, g); },
-    cocok: function (p, h) { var g = String(h).split('$'); return g.length === 2 && hash(p, g[0]) === g[1]; },
+    acakSandi: function (p) { var g = idBaru(); return 'v2$' + g + '$' + hash2(p, g); },
+    cocok: function (p, h) { var g = String(h).split('$'); return g[0] === 'v2' ? hash2(p, g[1]) === g[2] : g.length === 2 && hash(p, g[0]) === g[1]; },
     sandiBaru: function (angka) {
       var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()), a = angka ? '0123456789' : 'abcdefghjkmnpqrstuvwxyz23456789', o = '';
       for (var i = 0; i < (angka ? 6 : 10); i++) o += a[(h[i] + 256) % a.length];
@@ -160,39 +176,58 @@ function penyimpanan_() {
       l = n < 2 ? [] : s.getRange(2, 1, n - 1, 10).getDisplayValues().filter(function (r) { return r[0]; }).map(function (r) {
         return { id: r[0], u: r[1].trim().toLowerCase(), nama: r[2], peran: r[3], kelas: r[4], h: r[5], aktif: r[6] === 'YA', dibuat: r[7], lv: LEVELS.indexOf(r[8]) < 0 ? '' : r[8], wa: r[9] };
       });
-      coba('AKUN', l, 300);
+      coba('AKUN', l, 1800);
       return l;
     },
     tulisAkun: function (l) {
       tulis(sheet(SH.AKUN), l.map(function (a) { return [a.id, a.u, a.nama, a.peran, a.kelas, a.h, a.aktif ? 'YA' : 'TIDAK', a.dibuat || '', a.lv || '', a.wa || '']; }), 10);
-      coba('AKUN', l, 300);
+      coba('AKUN', l, 1800);
     },
-    bank: function (l) { return ambil('B' + l) || segarkan().o[l]; },
-    isiPaket: function () { return ambil('ISI') || (segarkan(), ambil('ISI')); },
-    setelan: function () { var s = prop.getProperty('SETELAN'); return s ? JSON.parse(s) : { lulus: 80, ujian: 80, nUjian: 20 }; },
-    simpanSetelan: function (s) { prop.setProperty('SETELAN', JSON.stringify(s)); },
+    bank: function (l) { return ambil('B2_' + l) || segarkan().o[l]; },
+    /* sheet KODE dibuat sendiri bila belum ada, jadi setup() tidak perlu diulang */
+    kode: function (segar) {
+      var l = segar ? null : ambil('KODE');
+      if (l) return l;
+      buku = buku || buku_();
+      var s = buku.getSheetByName(SH.KODE) || lembar_(buku, SH.KODE, JUDUL_KODE), n = s.getLastRow();
+      l = n < 2 ? [] : s.getRange(2, 1, n - 1, 7).getDisplayValues().filter(function (r) { return r[0]; }).map(function (r) {
+        return { kode: r[0], ket: r[1], sampai: r[2], oleh: r[3], dibuat: r[4], tutup: r[5] === 'YA', siswa: r[6] ? r[6].split(' ') : [] };
+      });
+      coba('KODE', l, 1800);
+      return l;
+    },
+    tulisKode: function (l) {
+      tulis(sheet(SH.KODE), l.map(function (k) { return [k.kode, k.ket, k.sampai, k.oleh, k.dibuat, k.tutup ? 'YA' : '', k.siswa.join(' ')]; }), 7);
+      coba('KODE', l, 1800);
+    },
+    isiPaket: function () { return ambil('ISI2') || (segarkan(), ambil('ISI2')); },
+    setelan: function () { if (!aturan) { var s = prop.getProperty('SETELAN'); aturan = s ? JSON.parse(s) : { lulus: 80, ujian: 80, nUjian: 20 }; } return aturan; },
+    simpanSetelan: function (s) { aturan = s; prop.setProperty('SETELAN', JSON.stringify(s)); },
     progres: function (segar) {
-      var l = segar ? null : ambil('PROGRES');
+      var l = segar ? null : ambil('PROGRES2');
       if (l) return l;
       var s = sheet(SH.PROGRES), n = s.getLastRow(), v = function (x) { return x === '' ? null : Number(x) || 0; };
-      l = n < 2 ? [] : s.getRange(2, 1, n - 1, 14).getValues().map(function (r) {
-        return { id: String(r[0]), nama: String(r[1]), level: String(r[2]).replace('Level ', '').replace('2 Plus', '2P'), p: r.slice(3, 13).map(v), u: v(r[13]) };
+      l = n < 2 ? [] : s.getRange(2, 1, n - 1, 24).getValues().map(function (r) {
+        /* kolom 4-13 = bagian A, 14 = ujian, 15-24 = bagian B */
+        var p = [], i;
+        for (i = 0; i < 10; i++) p.push(v(r[3 + i]), v(r[14 + i]));
+        return { id: String(r[0]), nama: String(r[1]), level: String(r[2]).replace('Level ', '').replace('2 Plus', '2P'), p: p, u: v(r[13]) };
       });
-      coba('PROGRES', l, 300);
+      coba('PROGRES2', l, 1800);
       return l;
     },
     tulisProgres: function (l, i) {
       var x = l[i], v = function (y) { return y === null ? '' : y; }, s = sheet(SH.PROGRES);
       s.getRange(i + 2, 1, 1, 3).setNumberFormat('@');
-      s.getRange(i + 2, 1, 1, 14).setValues([[x.id, x.nama, 'Level ' + (x.level === '2P' ? '2 Plus' : x.level)].concat(x.p.map(v), [v(x.u)])]);
+      s.getRange(i + 2, 1, 1, 24).setValues([[x.id, x.nama, 'Level ' + (x.level === '2P' ? '2 Plus' : x.level)].concat(x.p.filter(function (y, k) { return k % 2 === 0; }).map(v), [v(x.u)], x.p.filter(function (y, k) { return k % 2; }).map(v))]);
       SpreadsheetApp.flush();
-      coba('PROGRES', l, 300);
+      coba('PROGRES2', l, 1800);
     },
-    jumlahSoal: function () { return ambil('JML') || segarkan().jml; },
+    jumlahSoal: function () { return ambil('JML2') || segarkan().jml; },
     tulisSoal: function (o) {
       var rows = [];
       LEVELS.forEach(function (l) {
-        o[l].forEach(function (q, n) { var p = q.p || []; rows.push([l, String(n + 1), q.s, q.j, p[0] || '', p[1] || '', p[2] || '', p[3] || '', String(q.w), q.i, q.k === UJIAN ? 'Ujian' : String(q.k || 0)]); });
+        o[l].forEach(function (q, n) { var p = q.p || []; rows.push([l, String(n + 1), q.s, q.j, p[0] || '', p[1] || '', p[2] || '', p[3] || '', String(q.w), q.i, q.k === UJIAN ? 'Ujian' : q.k ? namaBagian(q.k) : '0']); });
       });
       tulis(sheet(SH.SOAL), rows, 11);
       kasih(o);
@@ -200,10 +235,24 @@ function penyimpanan_() {
     catatHasil: function (h) {
       sheet(SH.HASIL).appendRow([new Date(h.waktu), h.nama, 'Level ' + (h.level === '2P' ? '2 Plus' : h.level), h.mode, h.benar, h.jumlah, h.skor, h.detik, "'" + h.id, JSON.stringify(h.rinci)]);
     },
+    /* isi baris dikosongkan (bukan barisnya yang dihapus) supaya nilai yang sedang masuk tidak bergeser */
+    hapusData: function (id) {
+      [[SH.HASIL, 9], [SH.PROGRES, 1], [SH.CATATAN, 2]].forEach(function (x) {
+        var s = sheet(x[0]), n = s.getLastRow(), r = [], awal = 0;
+        if (n < 2) return;
+        s.getRange(2, x[1], n - 1, 1).getDisplayValues().concat([['']]).forEach(function (v, i) {
+          if (v[0] === id) awal = awal || i + 2;
+          else if (awal) { r.push(awal + ':' + (i + 1)); awal = 0; }
+        });
+        if (r.length) s.getRangeList(r).clearContent();
+      });
+      SpreadsheetApp.flush();
+      c.removeAll(['PROGRES2', 'H_' + id]);
+    },
     /* 5.000 hasil terbaru, dari yang paling baru */
     daftarHasil: function () {
       var n = sheet(SH.HASIL).getLastRow();
-      return bacaHasil(Math.max(2, n - 4999), n);
+      return bacaHasil(Math.max(2, n - 4999), n).filter(function (x) { return x.waktu; });
     },
     /* hanya baris pada rentang waktu itu yang dibaca, jadi tetap cepat walau data sudah banyak */
     hasilAntara: function (t0, t1) {
@@ -297,11 +346,13 @@ function buatReview(soal, jawab) {
 }
 /* Untuk 10 soal: benar semua = 5, salah 1-2 = 4, salah 3-4 = 3, salah 5-6 = 2, salah 7-9 = 1 */
 function bintang(nilai) { return nilai >= 100 ? 5 : nilai >= 80 ? 4 : nilai >= 60 ? 3 : nilai >= 40 ? 2 : nilai > 0 ? 1 : 0; }
-/* Soal ujian level disimpan terpisah dari paket latihan, dengan nomor paket 11 */
-var UJIAN = 11;
+/* Tiap paket terdiri dari bagian A dan B. Di dalam kode, bagian diberi nomor urut 1-20:
+   1 = 1A, 2 = 1B, 3 = 2A, ... 20 = 10B. Soal ujian level memakai nomor 99. */
+var UJIAN = 99;
+function namaBagian(k) { return Math.ceil(k / 2) + (k % 2 ? 'A' : 'B'); }
 function soalLatihan(qs) { return qs.filter(function (q) { return q.k !== UJIAN; }); }
-/* Banyaknya soal di paket 1-10, lalu soal ujian di urutan ke-11 */
-function isiPaket(qs) { var n = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; qs.forEach(function (q) { if (q.k) n[q.k - 1]++; }); return n; }
+/* Banyaknya soal di 20 bagian, lalu soal ujian di urutan ke-21 */
+function isiPaket(qs) { var n = [], i; for (i = 0; i < 21; i++) n.push(0); qs.forEach(function (q) { if (q.k === UJIAN) n[20]++; else if (q.k) n[q.k - 1]++; }); return n; }
 
 function buatInti(db) {
   var STAF = ['guru', 'superadmin'], SEMUA = ['siswa', 'guru', 'superadmin'];
@@ -347,6 +398,16 @@ function buatInti(db) {
   function cariAkun(daftar, id) { var a = daftar.filter(function (x) { return x.id === id; })[0]; if (!a) gagal('Akun tidak ditemukan.'); return a; }
   function jagaSuper(daftar) { if (!daftar.some(function (a) { return a.peran === 'superadmin' && a.aktif; })) gagal('Harus ada minimal satu superadmin yang aktif.'); }
 
+  /* ---------- kode masuk: siswa baru bisa mengerjakan setelah bergabung dengan kode dari guru ---------- */
+  function kodeAktif(k) { return !k.tutup && new Date(k.sampai).getTime() > Date.now(); }
+  function akses(a) {
+    var l = db.kode().filter(function (k) { return kodeAktif(k) && k.siswa.indexOf(a.id) >= 0; });
+    l.sort(function (x, y) { return x.sampai < y.sampai ? 1 : -1; });
+    return l[0] ? { ket: l[0].ket, sampai: l[0].sampai } : null;
+  }
+  function wajibKode() { return db.setelan().kode !== false; }
+  function cekAkses(a) { if (wajibKode() && !akses(a)) gagal('Masukkan kode dari guru dan bergabung dulu.'); }
+
   /* ---------- ruang ---------- */
   function ruang(k) {
     var r = db.ambil('R' + String(k || '').replace(/\D/g, ''));
@@ -365,19 +426,40 @@ function buatInti(db) {
       return { id: p.id, nama: p.nama, skor: p.skor, benar: p.benar, ke: p.jawab.length, ms: p.ms, usai: p.usai };
     }).sort(function (a, b) { return b.skor - a.skor || a.ms - b.ms; });
   }
+  /* riwayat tiap siswa disimpan di cache, jadi beranda tidak perlu membaca seluruh sheet HASIL */
+  function riwayat(id) {
+    var c = db.ambil('H_' + id);
+    if (c) return c;
+    var h = db.daftarHasil().filter(function (x) { return x.id === id; });
+    c = { main: h.length, skor: h.reduce(function (s, x) { return s + (Number(x.skor) || 0); }, 0), hasil: h.slice(0, 30) };
+    db.simpan('H_' + id, c, 21600);
+    return c;
+  }
   function catat(mode, id, nama, level, h) {
-    db.catatHasil({ waktu: new Date().toISOString(), id: id, nama: nama, level: level, mode: mode, benar: h.benar, jumlah: h.jumlah, skor: h.skor, detik: Math.round(h.ms / 1000), rinci: h.rinci || {} });
+    var x = { waktu: new Date().toISOString(), id: id, nama: nama, level: level, mode: mode, benar: h.benar, jumlah: h.jumlah, skor: h.skor, detik: Math.round(h.ms / 1000), rinci: h.rinci || {} }, c;
+    db.catatHasil(x);
+    c = db.ambil('H_' + id);
+    if (c) { c.main++; c.skor += x.skor; c.hasil = [x].concat(c.hasil).slice(0, 30); db.simpan('H_' + id, c, 21600); }
   }
 
   /* ---------- kemajuan siswa ---------- */
   function progresSiswa(id, level, semua) {
     var x = semua.filter(function (p) { return p.id === id && p.level === level; })[0];
-    return x || { p: [null, null, null, null, null, null, null, null, null, null], u: null };
+    if (x) return x;
+    var p = []; while (p.length < 20) p.push(null);
+    return { p: p, u: null };
   }
-  function status(x, isi) {
+  /* Paket dikerjakan berurutan: paket terbuka jika paket sebelumnya sudah bagus.
+     bebas = level di bawah level siswa, semua paketnya boleh diulang. */
+  function status(x, isi, bebas) {
+    var terbuka = true, genap = 0, j;
     var s = db.setelan(), n = x.p.filter(function (v) { return v !== null && v >= s.lulus; }).length;
-    return { paket: x.p.map(function (v, i) { return { n: isi[i], nilai: v, bt: bintang(v || 0), lulus: v !== null && v >= s.lulus }; }), lulus: n, ujian: x.u, btUjian: bintang(x.u || 0), nUji: Math.min(isi[10], s.nUjian),
-      siapUjian: n === 10 && isi.every(function (v) { return v > 0; }), lulusUjian: x.u !== null && x.u >= s.ujian };
+    for (j = 0; j < 20; j += 2) if (x.p[j] !== null && x.p[j] >= s.lulus && x.p[j + 1] !== null && x.p[j + 1] >= s.lulus) genap++;
+    return { paket: x.p.map(function (v, i) {
+      var buka = !!bebas || terbuka || v !== null;
+      if (isi[i] && !(v !== null && v >= s.lulus)) terbuka = false;
+      return { buka: buka, n: isi[i], nilai: v, bt: bintang(v || 0), lulus: v !== null && v >= s.lulus }; }), bagian: n, lulus: genap, ujian: x.u, btUjian: bintang(x.u || 0), nUji: Math.min(isi[20], s.nUjian),
+      siapUjian: n === 20 && isi.every(function (v) { return v > 0; }), lulusUjian: x.u !== null && x.u >= s.ujian };
   }
   function catatProgres(a, level, paket, nilai) {
     var l = db.progres(true), i = -1;
@@ -389,7 +471,7 @@ function buatInti(db) {
     return x;
   }
   function mulaiSesi(a, t) {
-    t.id = db.idBaru(); db.simpan('T' + a.id, t, 21600);
+    t.id = db.idBaru(); db.simpan('T' + a.id + t.id, t, 21600);
     return { sesi: t.id, soal: tampilkan(t.soal) };
   }
 
@@ -419,15 +501,20 @@ function buatInti(db) {
   }
 
   /* ---------- soal ---------- */
-  /* Tiap level: 10 paket, tiap paket 10 soal */
+  /* Tiap level: 10 paket, tiap paket bagian A 10 soal dan B 10 soal.
+     Nomor minus (-3) berarti Paket 3 tanpa bagian: isi A dulu, lalu B. */
   function tempatkan(daftar, q, l) {
     var isi = isiPaket(daftar), nama = 'Level ' + l.replace('P', ' Plus');
-    if (q.k === UJIAN) { if (isi[10] >= 100) gagal('Ujian ' + nama + ' sudah berisi 100 soal.'); }
-    else if (q.k) { if (isi[q.k - 1] >= 10) gagal(nama + ' Paket ' + q.k + ' sudah berisi 10 soal.'); }
-    else { for (var i = 0; i < 10 && !q.k; i++) if (isi[i] < 10) q.k = i + 1; if (!q.k) gagal(nama + ' sudah berisi 100 soal.'); }
+    if (q.k === UJIAN) { if (isi[20] >= 100) gagal('Ujian ' + nama + ' sudah berisi 100 soal.'); }
+    else if (q.k < 0) {
+      var n = -q.k; q.k = isi[2 * n - 2] < 10 ? 2 * n - 1 : 2 * n;
+      if (isi[q.k - 1] >= 10) gagal(nama + ' Paket ' + n + ' sudah berisi 20 soal.');
+    }
+    else if (q.k) { if (isi[q.k - 1] >= 10) gagal(nama + ' Paket ' + namaBagian(q.k) + ' sudah berisi 10 soal.'); }
+    else { for (var i = 0; i < 20 && !q.k; i++) if (isi[i] < 10) q.k = i + 1; if (!q.k) gagal(nama + ' sudah berisi 200 soal.'); }
     daftar.push(q);
   }
-  function urutkan(daftar) { return daftar.map(function (q, n) { return [q, n]; }).sort(function (a, b) { return (a[0].k || 99) - (b[0].k || 99) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
+  function urutkan(daftar) { return daftar.map(function (q, n) { return [q, n]; }).sort(function (a, b) { return (a[0].k || 100) - (b[0].k || 100) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
   function rapikanSoal(q) {
     var s = String(q.s || '').trim().slice(0, 300), j = String(q.j == null ? '' : q.j).trim().slice(0, 100);
     if (!s) gagal('Soal belum diisi.');
@@ -436,25 +523,32 @@ function buatInti(db) {
     if (p.length === 1) gagal('Pilihan harus minimal 2, atau dikosongkan semua.');
     if (p.length && !p.some(function (x) { return normJawab(x) === normJawab(j); })) gagal('Jawaban benar harus ada di dalam pilihan.');
     var k = Math.round(Number(q.k)) || 0;
-    if (k < 0 || k > UJIAN) gagal('Paket harus 1 sampai 10.');
+    if (k !== UJIAN && (k < -10 || k > 20)) gagal('Paket harus 1 sampai 10.');
     return { i: q.i || db.idBaru(), k: k, s: s, j: j, p: p.length ? p : null, w: waktuSoal(q.w) };
   }
   function ubahBank(d, fn) {
     siapa(d, STAF);
+    db.simpan('RKS', null, 60);
     return db.kunci(function () { var o = db.semuaSoal(), h = fn(o); db.tulisSoal(o); return h; });
   }
   function set(ids) { var o = {}; (ids || []).forEach(function (x) { o[x] = 1; }); return o; }
 
-  return {
+  /* data halaman pertama dikirim sekalian, supaya cukup satu kali memanggil server */
+  function awalan(o) {
+    o.awal = o.akun.peran === 'siswa' ? inti.berandaSiswa({ token: o.token }) : inti.ringkasan({ token: o.token });
+    return o;
+  }
+
+  var inti = {
     masuk: function (d) {
       var u = String(d.u || '').trim().toLowerCase(), k = 'GAGAL_' + u.slice(0, 40), n = Number(db.ambil(k) || 0);
       if (n >= 10) gagal('Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
       var a = db.akun().filter(function (x) { return x.u === u; })[0];
       if (!a || !db.cocok(String(d.p || ''), a.h)) { db.simpan(k, n + 1, 600); gagal('Username atau password salah.'); }
       if (!a.aktif) gagal('Akun ini sedang dinonaktifkan. Hubungi admin.');
-      return { token: buatToken(a), akun: umum(a) };
+      return awalan({ token: buatToken(a), akun: umum(a) });
     },
-    saya: function (d) { return { akun: umum(siapa(d, SEMUA)) }; },
+    saya: function (d) { return awalan({ token: d.token, akun: umum(siapa(d, SEMUA)) }); },
     gantiSandi: function (d) {
       var a = siapa(d, SEMUA);
       if (!db.cocok(String(d.lama || ''), a.h)) gagal('Password lama salah.');
@@ -467,47 +561,62 @@ function buatInti(db) {
 
     /* ---------- siswa ---------- */
     berandaSiswa: function (d) {
-      var a = siapa(d, ['siswa']), h = db.daftarHasil().filter(function (x) { return x.id === a.id; }), out = {
-        lv: a.lv || '', setelan: db.setelan(), main: h.length, hasil: h.slice(0, 30),
-        skor: h.reduce(function (s, x) { return s + (Number(x.skor) || 0); }, 0) };
+      var a = siapa(d, ['siswa']), h = riwayat(a.id), out = { lv: a.lv || '', setelan: db.setelan(), main: h.main, hasil: h.hasil, skor: h.skor, wajib: wajibKode(), akses: akses(a) };
       if (a.lv) {
         out.level = d.level && bolehLevel(a, d.level) ? d.level : a.lv;
-        out.st = status(progresSiswa(a.id, out.level, db.progres()), db.isiPaket()[out.level]);
+        out.st = status(progresSiswa(a.id, out.level, db.progres()), db.isiPaket()[out.level], out.level !== a.lv);
       }
       return out;
+    },
+    /* satu kotak untuk dua jenis kode: kode masuk latihan dan kode permainan live */
+    masukKode: function (d) {
+      var a = siapa(d, ['siswa']), kode = String(d.kode || '').replace(/\D/g, ''), g = 'GAGALK_' + a.id, n = Number(db.ambil(g) || 0);
+      if (n >= 15) gagal('Terlalu banyak kode salah. Coba lagi 10 menit lagi.');
+      if (db.ambil('R' + kode)) return { jenis: 'live' };
+      if (!db.kode().some(function (k) { return k.kode === kode; })) { db.simpan(g, n + 1, 600); gagal('Kode tidak ditemukan. Tanyakan kode terbaru kepada guru.'); }
+      db.kunci(function () {
+        var l = db.kode(true), k = l.filter(function (x) { return x.kode === kode; })[0];
+        if (!k || !kodeAktif(k)) gagal('Kode ini sudah tidak berlaku. Minta kode baru kepada guru.');
+        if (k.siswa.indexOf(a.id) < 0) { k.siswa.push(a.id); db.tulisKode(l); }
+      });
+      return { jenis: 'latihan', awal: inti.berandaSiswa({ token: d.token }) };
     },
     mulaiPaket: function (d) {
       var a = siapa(d, ['siswa']), level = cekLevel(d.level), k = Number(d.paket);
       if (!bolehLevel(a, level)) gagal('Level ini belum terbuka untukmu.');
+      cekAkses(a);
       var s = db.bank(level).filter(function (q) { return q.k === k; });
       if (!s.length) gagal('Paket ini belum diisi soal.');
+      if (!status(progresSiswa(a.id, level, db.progres()), isiPaket(db.bank(level)), level !== a.lv).paket[k - 1].buka) gagal('Paket ini belum terbuka. Selesaikan paket sebelumnya dengan hasil bagus dulu.');
       return mulaiSesi(a, { level: level, paket: k, soal: s });
     },
     mulaiUjian: function (d) {
       var a = siapa(d, ['siswa']);
       if (!a.lv) gagal('Levelmu belum ditentukan guru.');
+      cekAkses(a);
       var bank = db.bank(a.lv), st = status(progresSiswa(a.id, a.lv, db.progres()), isiPaket(bank));
       if (st.lulusUjian) gagal('Kamu sudah lulus ujian level ini.');
-      if (!st.siapUjian) gagal(st.nUji ? 'Selesaikan 10 paket dengan hasil bagus dulu.' : 'Soal ujian level ini belum diisi guru.');
+      if (!st.siapUjian) gagal(st.nUji ? 'Selesaikan 10 paket (A dan B) dengan hasil bagus dulu.' : 'Soal ujian level ini belum diisi guru.');
       var s = bank.filter(function (q) { return q.k === UJIAN; });
       return mulaiSesi(a, { level: a.lv, paket: 0, soal: acak(s).slice(0, st.nUji) });
     },
     /* Dinilai di server. Kirim ulang dengan sesi yang sama mengembalikan hasil yang sama. */
     selesai: function (d) {
-      var a = siapa(d, ['siswa']);
-      return db.kunci(function () {
-        var t = db.ambil('T' + a.id);
-        if (!t || t.id !== d.sesi) gagal('Pengerjaan ini sudah kedaluwarsa. Silakan ulangi.');
-        if (t.hasil) return t.hasil;
-        var h = hitungSkor(t.soal, d.jawab), set = db.setelan();
-        h.nilai = Math.round(h.benar / h.jumlah * 100); h.bt = bintang(h.nilai);
-        h.review = buatReview(t.soal, d.jawab || []);
-        h.lulus = h.nilai >= (t.paket ? set.lulus : set.ujian); h.batas = t.paket ? set.lulus : set.ujian;
-        catat(t.paket ? 'Paket ' + t.paket : 'Ujian level', a.id, a.nama, t.level, h);
-        h.st = status(catatProgres(a, t.level, t.paket, h.nilai), db.isiPaket()[t.level]);
-        db.simpan('T' + a.id, { id: t.id, hasil: h }, 3600);
-        return h;
-      });
+      var a = siapa(d, ['siswa']), k = 'T' + a.id + String(d.sesi || '').slice(0, 20), t = db.ambil(k);
+      if (!t) gagal('Pengerjaan ini sudah kedaluwarsa. Silakan ulangi.');
+      if (t.hasil) return t.hasil;
+      if (t.proses && Date.now() - t.proses < 20000) gagal('Hasil masih dihitung. Tunggu sebentar.');
+      t.proses = Date.now(); db.simpan(k, t, 3600);
+      var h = hitungSkor(t.soal, d.jawab), set = db.setelan();
+      h.nilai = Math.round(h.benar / h.jumlah * 100); h.bt = bintang(h.nilai);
+      h.review = buatReview(t.soal, d.jawab || []);
+      h.lulus = h.nilai >= (t.paket ? set.lulus : set.ujian); h.batas = t.paket ? set.lulus : set.ujian;
+      /* hanya bagian ini yang perlu antre, jadi satu kelas bisa selesai bersamaan */
+      try { h.st = status(db.kunci(function () { return catatProgres(a, t.level, t.paket, h.nilai); }), db.isiPaket()[t.level], t.level !== a.lv); }
+      catch (e) { t.proses = 0; db.simpan(k, t, 3600); throw e; }
+      catat(t.paket ? 'Paket ' + namaBagian(t.paket) : 'Ujian level', a.id, a.nama, t.level, h);
+      db.simpan(k, { id: t.id, hasil: h }, 3600);
+      return h;
     },
     gabung: function (d) {
       var a = siapa(d, ['siswa']);
@@ -549,6 +658,8 @@ function buatInti(db) {
     /* ---------- guru dan superadmin ---------- */
     ringkasan: function (d) {
       siapa(d, STAF);
+      var simpanan = db.ambil('RKS');
+      if (simpanan) return simpanan;
       var h = db.daftarHasil(), kini = Date.now(), hari = db.tanggal(new Date()), lv = {}, sk = {}, main = 0, aktif = {};
       h.forEach(function (x) {
         var t = new Date(x.waktu);
@@ -561,8 +672,10 @@ function buatInti(db) {
       var ak = db.akun(), prog = db.progres(), isi = db.isiPaket(), siap = 0;
       ak.forEach(function (a) { if (a.peran === 'siswa' && a.aktif && a.lv && a.lv !== '10' && status(progresSiswa(a.id, a.lv, prog), isi[a.lv]).lulusUjian) siap++; });
       var hit = function (p) { return ak.filter(function (a) { return a.peran === p && a.aktif; }).length; };
-      return { ujian: LEVELS.filter(function (l) { return isi[l][10] < db.setelan().nUjian; }), jumlah: db.jumlahSoal(), hariIni: main, aktif: Object.keys(aktif).length, siap: siap, siswa: hit('siswa'), guru: hit('guru'), level: lv,
+      simpanan = { ujian: LEVELS.filter(function (l) { return isi[l][20] < db.setelan().nUjian; }), jumlah: db.jumlahSoal(), hariIni: main, aktif: Object.keys(aktif).length, siap: siap, siswa: hit('siswa'), guru: hit('guru'), level: lv,
         juara: Object.keys(sk).map(function (k) { return sk[k]; }).sort(function (a, b) { return b.skor - a.skor; }).slice(0, 5) };
+      db.simpan('RKS', simpanan, 60);
+      return simpanan;
     },
     nilai: function (d) {
       siapa(d, STAF); var kls = {}; db.akun().forEach(function (a) { kls[a.id] = a.kelas; });
@@ -572,7 +685,7 @@ function buatInti(db) {
       siapa(d, STAF);
       var level = cekLevel(d.level), soal = pilihSoal(level, d.n), kode;
       if (Number(d.waktu)) soal = soal.map(function (q) { return { i: q.i, k: q.k, s: q.s, j: q.j, p: q.p, w: waktuSoal(d.waktu) }; });
-      do { kode = String(Math.floor(100000 + Math.random() * 900000)); } while (db.ambil('R' + kode));
+      do { kode = String(Math.floor(100000 + Math.random() * 900000)); } while (db.ambil('R' + kode) || db.kode().some(function (k) { return k.kode === kode; }));
       simpanRuang({ kode: kode, level: level, soal: soal, tampil: tampilkan(soal), status: 'lobi', pemain: [] });
       return { kode: kode, level: level, jumlah: soal.length, url: db.url() };
     },
@@ -599,6 +712,35 @@ function buatInti(db) {
       });
     },
 
+    /* kode masuk latihan */
+    daftarKode: function (d) {
+      siapa(d, STAF);
+      var nama = {}; db.akun().forEach(function (a) { nama[a.id] = a.nama; });
+      return { wajib: wajibKode(), url: db.url(), kode: db.kode().filter(kodeAktif).reverse().map(function (k) {
+        return { kode: k.kode, ket: k.ket, sampai: k.sampai, oleh: k.oleh, siswa: k.siswa.map(function (i) { return nama[i]; }).filter(Boolean).sort() };
+      }) };
+    },
+    buatKode: function (d) {
+      var s = siapa(d, STAF), jam = Number(d.jam), ket = bersihNama(d.ket, 40) || 'Latihan';
+      if (!(jam >= 1 && jam <= 24 * 90)) gagal('Masa berlaku tidak dikenal.');
+      return db.kunci(function () {
+        var l = db.kode(true), kode;
+        do { kode = String(Math.floor(100000 + Math.random() * 900000)); } while (db.ambil('R' + kode) || l.some(function (k) { return k.kode === kode; }));
+        l.push({ kode: kode, ket: ket, sampai: new Date(Date.now() + jam * 36e5).toISOString(), oleh: s.nama, dibuat: new Date().toISOString(), tutup: false, siswa: [] });
+        /* kode lama yang sudah tidak berlaku dibuang, sisakan 50 terakhir */
+        while (l.length > 50 && l.some(function (k) { return !kodeAktif(k); })) l.splice(l.map(kodeAktif).indexOf(false), 1);
+        db.tulisKode(l); return { kode: kode };
+      });
+    },
+    tutupKode: function (d) {
+      siapa(d, STAF);
+      return db.kunci(function () {
+        var l = db.kode(true);
+        l.forEach(function (k) { if (k.kode === String(d.kode)) k.tutup = true; });
+        db.tulisKode(l); return { ok: true };
+      });
+    },
+
     /* level siswa ditentukan guru atau superadmin */
     daftarSiswa: function (d) {
       siapa(d, STAF);
@@ -609,10 +751,10 @@ function buatInti(db) {
     },
     rapor: function (d) {
       siapa(d, STAF);
-      var a = cariAkun(db.akun(), d.id), h = db.daftarHasil().filter(function (x) { return x.id === a.id; });
+      var a = cariAkun(db.akun(), d.id);
       if (a.peran !== 'siswa') gagal('Rapor hanya untuk akun siswa.');
-      return { nama: a.nama, kelas: a.kelas, lv: a.lv || '', main: h.length, hasil: h.slice(0, 30), setelan: db.setelan(),
-        skor: h.reduce(function (s, x) { return s + (Number(x.skor) || 0); }, 0),
+      var h = riwayat(a.id);
+      return { nama: a.nama, kelas: a.kelas, lv: a.lv || '', main: h.main, hasil: h.hasil, setelan: db.setelan(), skor: h.skor,
         st: a.lv ? status(progresSiswa(a.id, a.lv, db.progres()), db.isiPaket()[a.lv]) : null };
     },
     /* ---------- laporan bulanan ---------- */
@@ -642,6 +784,7 @@ function buatInti(db) {
     aturLevel: function (d) {
       siapa(d, STAF);
       var lv = cekLevel(d.lv);
+      db.simpan('RKS', null, 60);
       return db.kunci(function () {
         var l = db.akun(true), a = cariAkun(l, d.id);
         if (a.peran !== 'siswa') gagal('Level hanya untuk akun siswa.');
@@ -650,7 +793,7 @@ function buatInti(db) {
     },
 
     /* bank soal */
-    bankSoal: function (d) { siapa(d, STAF); var isi = db.isiPaket(), uj = {}; LEVELS.forEach(function (l) { uj[l] = isi[l][10]; }); return { soal: db.bank(cekLevel(d.level)), jumlah: db.jumlahSoal(), ujian: uj }; },
+    bankSoal: function (d) { siapa(d, STAF); var isi = db.isiPaket(), uj = {}; LEVELS.forEach(function (l) { uj[l] = isi[l][20]; }); return { soal: db.bank(cekLevel(d.level)), jumlah: db.jumlahSoal(), ujian: uj }; },
     ekspor: function (d) { siapa(d, STAF); return { bank: db.semuaSoal() }; },
     simpanSoal: function (d) {
       var level = cekLevel(d.level), q = rapikanSoal(d.q || {});
@@ -696,7 +839,7 @@ function buatInti(db) {
     setelan: function (d) { siapa(d, ['superadmin']); return db.setelan(); },
     simpanSetelan: function (d) {
       siapa(d, ['superadmin']);
-      var s = { lulus: Math.round(d.lulus), ujian: Math.round(d.ujian), nUjian: Math.round(d.nUjian) };
+      var s = { lulus: Math.round(d.lulus), ujian: Math.round(d.ujian), nUjian: Math.round(d.nUjian), kode: d.kode !== false };
       if (!(s.lulus >= 10 && s.lulus <= 100 && s.ujian >= 10 && s.ujian <= 100)) gagal('Nilai lulus harus 10 sampai 100.');
       if (!(s.nUjian >= 10 && s.nUjian <= 100)) gagal('Jumlah soal ujian harus 10 sampai 100.');
       db.simpanSetelan(s); return s;
@@ -704,6 +847,7 @@ function buatInti(db) {
     daftarAkun: function (d) { siapa(d, ['superadmin']); return { akun: db.akun().map(function (a) { var u = umum(a); u.wa = a.wa || ''; return u; }) }; },
     tambahAkun: function (d) {
       siapa(d, ['superadmin']);
+      db.simpan('RKS', null, 60);
       return db.kunci(function () {
         var l = db.akun(true), baru = [];
         (d.baris || []).slice(0, 100).forEach(function (b) {
@@ -718,6 +862,7 @@ function buatInti(db) {
     },
     ubahAkun: function (d) {
       var s = siapa(d, ['superadmin']);
+      db.simpan('RKS', null, 60);
       return db.kunci(function () {
         var l = db.akun(true), a = cariAkun(l, d.id), x = rapikanAkun(d.data || {}, l, a);
         if (a.id === s.id && (x.peran !== 'superadmin' || d.data.aktif === false)) gagal('Anda tidak bisa mengubah peran atau menonaktifkan akun sendiri.');
@@ -734,15 +879,25 @@ function buatInti(db) {
         return { baru: [{ nama: a.nama, u: a.u, p: p, kelas: a.kelas, lv: a.lv || '' }] };
       });
     },
+    /* Menghapus siswa berarti menghapus semua datanya: akun, nilai, rapor, progres, catatan laporan, dan keikutsertaan kode */
     hapusAkun: function (d) {
-      var s = siapa(d, ['superadmin']);
+      var s = siapa(d, ['superadmin']), a = null;
       if (d.id === s.id) gagal('Anda tidak bisa menghapus akun sendiri.');
-      return db.kunci(function () {
-        var l = db.akun(true); cariAkun(l, d.id); l = l.filter(function (a) { return a.id !== d.id; });
-        jagaSuper(l); db.tulisAkun(l); return { ok: true };
+      db.kunci(function () {
+        var l = db.akun(true); a = cariAkun(l, d.id); l = l.filter(function (x) { return x.id !== d.id; });
+        jagaSuper(l);
+        /* data dulu, akun terakhir: jika terputus di tengah, akunnya masih ada dan bisa dihapus lagi */
+        if (a.peran === 'siswa') db.hapusData(d.id);
+        var k = db.kode(true), ubah = false;
+        k.forEach(function (x) { var n = x.siswa.indexOf(d.id); if (n >= 0) { x.siswa.splice(n, 1); ubah = true; } });
+        if (ubah) db.tulisKode(k);
+        db.tulisAkun(l);
       });
+      db.simpan('H_' + d.id, null, 60); db.simpan('RKS', null, 60);
+      return { ok: true };
     }
   };
+  return inti;
 }
 /* ===== AKHIR INTI ===== */
 // SELESAI Code.gs
