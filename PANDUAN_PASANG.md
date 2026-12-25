@@ -94,7 +94,7 @@ Superadmin: **Akun > Kelola > Hapus siswa dan datanya**. Akun, nilai, rapor, pro
 
 - Lupa password superadmin: jalankan fungsi `resetSuperadmin` di Apps Script, lalu lihat Log eksekusi.
 - Setelah mengubah kode: **Deploy > Manage deployments > Edit > New version > Deploy**, agar URL tidak berubah.
-- Soal boleh diedit langsung di sheet SOAL. Perubahannya terbaca paling lambat 30 menit kemudian, atau langsung setelah `setup` dijalankan.
+- Soal boleh diedit langsung di sheet SOAL. Setelah itu jalankan `setup` sekali supaya langsung terbaca. Tanpa itu, perubahannya bisa baru terbaca sampai 6 jam kemudian.
 - Kode ruang berlaku paling lama 6 jam. Nilai tersimpan tetap di sheet HASIL.
 - Kunci jawaban baru dikirim ke HP siswa di review, setelah selesai. Di ruang live, review muncul setelah semua siswa selesai. Penilaian dilakukan di server.
 - Nilai terbaik tiap paket dan ujian tersimpan di sheet PROGRES.
@@ -102,7 +102,3 @@ Superadmin: **Akun > Kelola > Hapus siswa dan datanya**. Akun, nilai, rapor, pro
 ## Mengecek versi server
 
 Buka alamat web app dengan tambahan `?cek=1` di belakang `/exec`. Jika muncul tulisan **Versi 10: 50 paket per level, kode masuk mati**, server sudah memakai kode terbaru. Jika yang muncul halaman login, kode lama masih terpasang: ulangi Deploy > Manage deployments > Edit > New version > Deploy.
-
-## Mengubah soal langsung di Google Sheets
-
-Cara termudah tetap lewat menu **Bank soal**. Jika Anda mengubah sheet SOAL secara langsung, jalankan `setup` sekali supaya perubahannya langsung terbaca (tanpa itu bisa sampai 6 jam).
